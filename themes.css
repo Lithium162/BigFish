@@ -1,0 +1,100 @@
+/* 纸上游鱼 · 线装书页的双线边框、印泥、旧纸和铜绿 */
+html[data-theme=paper] {
+  --wall:url(assets/paper.png);
+  --font:"方正清刻本悦宋简体","方正清刻本悦宋简","STKaiti","KaiTi",serif;
+  --digits:Georgia,serif; --ink:#422e23; --accent:#aa3721; --button-ink:#fff0ca;
+  --panel:#fae7c4; --line:#9260335c; --energy:#486d60;
+  --radius:.12rem; --border:1px solid #936b41; --shadow:0 3px 7px #5c280f1a;
+}
+[data-theme=paper] {
+  body { font-weight:600 }
+  .wall { background-color:#f4d9b1 }
+  .frame { inset:1.3rem 1.3rem 0; border:1px solid #956637b0; border-bottom:none; outline:1px solid #95663775; outline-offset:4px }
+  .frame i { position:absolute; width:.7rem; height:.7rem; border:1px solid #956637; background:#f3d6a6 }
+  .frame i:nth-child(even) { right:-.2rem }
+  .frame i:nth-child(odd) { left:-.2rem }
+  .frame i:nth-child(-n+2) { top:-.2rem }
+  .frame i:nth-child(n+3) { bottom:.1rem }
+  .art { color:#483122; filter:drop-shadow(1px 3px 1px #71381130); width:4.55rem; height:4.55rem }
+  .shortcut { font-size:1.04rem; letter-spacing:.035em; gap:.25rem }
+  .switch { top:2.55rem }
+  .switch,.stats,#themes,footer,.window,dialog { background-image:linear-gradient(#ffedce88,#ffedce88),var(--wall); background-size:auto,340% auto; background-position:top left }
+  .switch,.stats,#themes,.window,dialog { outline:1px solid #936b4166; outline-offset:-5px }
+  .stats { font-size:1.05rem; padding:1.3rem 1.45rem; gap:.85rem; bottom:4.5% }
+  .stat:nth-child(1) { --tone:#3d706d }
+  .stat:nth-child(2) { --tone:#a47631 }
+  .stat:nth-child(3) { --tone:#b23725 }
+  .track { height:.32rem }
+  footer { border-top:4px double #89603b; font-size:1.06rem; box-shadow:0 -3px 12px #91511e0a }
+  footer i,.wallet b { color:#933521 }
+  .advance,.primary { background-color:#ad3922; box-shadow:inset 0 0 0 3px #ad3922, inset 0 0 0 4px #edbc88; border-radius:.2rem; font-weight:600 }
+  .advance { letter-spacing:.12em; font-size:1.14rem }
+}
+
+/* 极简折纸 · 留白与单色线条 */
+html[data-theme=minimal] {
+  --wall:url(assets/minimal.png); --ink:#151a24; --accent:#1447ec;
+  --panel:#fff; --radius:.66rem; --font:"Segoe UI",var(--sans); --digits:Arial,sans-serif;
+}
+[data-theme=minimal] {
+  .art { background:#ffffffde; border:1px solid #20263510; box-shadow:0 .23rem .6rem #28334d0a; border-radius:26%; padding:.85rem; color:var(--accent) }
+  .shortcut { font-weight:500; font-size:.9rem }
+  .stats { background:none; border:none; box-shadow:none; gap:1.2rem; padding:0; bottom:5.5%; right:2.8rem }
+  .track { height:.22rem; width:6.5rem }
+  .switch { border-radius:2em; background:#ffffffbd; box-shadow:none }
+  .advance { font-size:1rem; letter-spacing:.02em; height:61% }
+  .cells { gap:2px }
+  .cells i { width:.55rem; border-radius:1px; height:.65rem }
+}
+
+
+/* 像素黄昏 · 掌机配色和阶梯形图标 */
+html[data-theme=pixel] {
+  --wall:url(assets/pixel.png); --ink:#fff4de; --panel:#292149; --accent:#ffcc72; --button-ink:#271d46;
+  --energy:#77ebc7; --font:"Consolas","SimHei",monospace; --digits:"Consolas",monospace;
+  --radius:0px; --border:2px solid #8979b1; --shadow:0 0 0 3px #19162e,4px 6px 0 2px #140d286b;
+}
+[data-theme=pixel] {
+  .wall { image-rendering:pixelated }
+  body { font-weight:bold }
+  .shortcut { text-shadow:2px 2px 0 #281837,-1px -1px #281837,1px -1px #281837,-1px 1px #281837,0 0 4px #281837; gap:.6rem }
+  .art { padding:.38rem; filter:drop-shadow(3px 4px 0 #2314336e) }
+  .art svg { shape-rendering:crispEdges }
+  .art[data-badge]::after { border-radius:0; background:#ea5757; top:0; right:0 }
+  .switch { background:#292149f2 }
+  .stats { background:#2b214bf7 }
+  .stat:nth-child(1) { --tone:#70dfef }
+  .stat:nth-child(2) { --tone:#ffcc72 }
+  .stat:nth-child(3) { --tone:#ff8190 }
+  .track { height:.68rem; background:#16142b; padding:2px; width:6rem }
+  .track i { background:repeating-linear-gradient(90deg,var(--tone) 0 .49rem,transparent .49rem .59rem) }
+  footer { box-shadow:0 -4px #1a1533,inset 0 4px #433865 }
+  .place i,.week i,.wallet i,.wallet b { color:var(--accent) }
+  .advance,.primary { box-shadow:inset 0 4px #ffeeb0,inset 0 -4px #d98054,0 0 0 3px #17142c,4px 6px #18112b; font-weight:bold }
+}
+
+/* 深海终端 · 荧光线框和声呐刻度 */
+html[data-theme=abyss] {
+  --wall:url(assets/abyss.png); --panel:#031423; --ink:#cff6ff; --accent:#58f2ff; --button-ink:#021727;
+  --font:"Consolas",var(--sans); --digits:"Consolas",monospace; --energy:#53f4d2;
+  --line:#3aa6b24d; --border:1px solid #388495a8; --radius:.15rem; --shadow:inset 0 0 1.4rem #0086c015;
+}
+[data-theme=abyss] {
+  .frame { background:linear-gradient(#309eca0b 1px,transparent 1px),linear-gradient(90deg,#309eca0b 1px,transparent 1px); background-size:3.6rem 3.6rem; mask-image:linear-gradient(90deg,#000,transparent 40%,transparent 60%,#000) }
+  .art { color:var(--accent); padding:.8rem; background:linear-gradient(135deg,#10567688,#03233866); border:1px solid #56ddfa9c; border-radius:20% 2% }
+  .art svg { filter:drop-shadow(0 0 .4rem #54eaffaa) }
+  .art[data-badge]::after { background:#52efff; color:#021727 }
+  .shortcut { letter-spacing:.08em; font-size:.87rem; gap:.6rem }
+  .switch,.stats { background:#021628c9; backdrop-filter:blur(10px) }
+  .stats::before,.stats::after { content:""; position:absolute; width:.7rem; height:.7rem; border:2px solid var(--accent) }
+  .stats::before { left:-1px; top:-1px; border-width:2px 0 0 2px }
+  .stats::after { right:-1px; bottom:-1px; border-width:0 2px 2px 0 }
+  .stat:nth-child(2) { --tone:#8fafff }
+  .stat:nth-child(3) { --tone:#55f3d3 }
+  .track { height:.3rem; width:6.5rem; transform:skew(-24deg) }
+  .track i { background:repeating-linear-gradient(90deg,var(--tone) 0 .23rem,transparent .23rem .32rem) }
+  .stat b,footer b,footer i { color:var(--accent); text-shadow:0 0 .5rem #35faff88 }
+  footer { background:linear-gradient(#052339,#02111e); box-shadow:0 -1px 1.5rem #26a8dc19 }
+  .cells { transform:skew(-15deg) }
+  .advance,.primary { clip-path:polygon(.75rem 0,100% 0,100% calc(100% - .75rem),calc(100% - .75rem) 100%,0 100%,0 .75rem); background:linear-gradient(115deg,#6cf7ec,#27cfff) }
+}

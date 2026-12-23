@@ -1,0 +1,99 @@
+/* 晴空云朵。角色将来单独挂在 .surface 上，壁纸只保留校园景色。 */
+.system { display:none }
+header h1 { margin-right:auto }
+html[data-theme=cute] {
+  --wall:url(assets/coast.png);
+  --ink:#20324f; --panel:#fbfdff; --accent:#246fe5; --energy:#229874;
+  --line:#344f741e; --radius:.68rem; --border:1px solid #4b75a033;
+  --shadow:0 .65rem 2.4rem #153c6c21,0 .15rem .35rem #1d375214;
+  --font:"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;
+  --edge:1rem; --bar:3.35rem;
+  --glass:linear-gradient(118deg,#ffffffed,#edf6ffde);
+  --fill:#4fa0ef;
+}
+[data-theme=cute] {
+  .system { display:flex; align-items:center; justify-content:center }
+  .surface::before { display:none }
+  .apps { top:3%; gap:.7rem; left:var(--edge) }
+  .shortcut { width:6.1rem; font-size:.81rem; gap:.34rem; border-radius:.38rem; padding:.42rem 0 }
+  .apps .shortcut { color:white; text-shadow:0 1px 3px #0b3870,0 1px 6px #13376080 }
+  .apps .shortcut:hover,.apps .shortcut:focus-visible { background:#ffffff25; box-shadow:inset 0 0 0 1px #ffffff60 }
+  .art { width:3.3rem; height:3.3rem; filter:drop-shadow(0 .16rem .16rem #16357538) }
+  .art[data-badge]::after { top:0; right:-.18rem; font-size:.66rem; text-shadow:none; border-width:1.5px; background:#ef4f57 }
+  .stats,.window,#themes,dialog {
+    border:1px solid #ffffffc9; background:var(--glass); backdrop-filter:blur(26px) saturate(135%);
+    box-shadow:var(--shadow)
+  }
+  .stats { top:4%; bottom:auto; right:1.65rem; padding:1rem 1.2rem; gap:.83rem; font-size:.8rem; border-radius:.92rem }
+  .stat { gap:.65rem; font-weight:500 }
+  .stat b { font-weight:600 }
+  .stat:nth-child(1) { --tone:#337fee }
+  .stat:nth-child(2) { --tone:#1aa494 }
+  .stat:nth-child(3) { --tone:#fa7882 }
+  .stat .track { width:5.25rem; height:.29rem; background:#334c7b1c }
+  .stat svg { stroke-width:2.2; width:1rem; height:1rem }
+
+  /* 任务栏从左到右放开始、学期进度、行动按钮、资源和系统托盘。 */
+  footer {
+    display:flex; gap:1.15rem; padding:0 1.15rem; border-top:1px solid white;
+    background:linear-gradient(100deg,#ebf5ff,#f9fcff 53%,#ecf4ff);
+    font-size:.82rem; box-shadow:0 -.2rem 1rem #13458215
+  }
+  footer>div { gap:.44em }
+  .place,.energy { padding:0; border:none }
+  .week { gap:.23rem }
+  .place i,.week i,.wallet i { color:#42618b }
+  .wallet span,.energy span { display:none }
+  .energy { margin-left:auto }
+  footer b { font-weight:600; font-size:1.08em }
+  .cells { gap:.11rem }
+  .cells i { width:.34rem; height:.72rem; border-radius:.08rem }
+  .cells .on { background:#36b18f }
+  .advance { font-size:.9rem; padding:.46em .88em; height:66%; width:11.4em; font-weight:600; gap:.7rem; letter-spacing:.03em }
+  .advance,.primary { background:linear-gradient(#398aff,#1c6ce3); border-radius:.5rem; box-shadow:0 .14rem .33rem #275dc42b,inset 0 1px 1px #ffffff47 }
+  .advance svg { width:1.1em }
+  .tray { border-left:1px solid #21375b30; gap:.5rem; padding-left:1.1rem }
+  .tray i { width:1.1rem; height:1.1rem }
+  .clock { font-size:.73rem; line-height:1.34; text-align:right; padding:.22rem .3rem }
+  .running,.switch .current { width:2.45rem; height:2.45rem; padding:.3rem; border-radius:.38rem }
+  .running { position:relative }
+  .running svg { width:1.72rem; height:1.72rem }
+  .running::after { content:""; position:absolute; bottom:0; height:3px; width:.5rem; border-radius:4px; background:#8598ae }
+  .running[aria-pressed=true]::after { width:1rem; background:var(--accent) }
+  .running:hover,.running[aria-pressed=true],.clock:hover,.current[aria-expanded=true] { background:#d8e8fa; border-radius:.38rem }
+
+  .switch { position:relative; inset:auto; transform:none; background:none; border:none; box-shadow:none }
+  .switch>button:not(.current) { display:none }
+  .switch .current { color:var(--accent) }
+  .current svg { width:1.6rem; height:1.6rem }
+  #themes {
+    inset:auto auto calc(100% + 1rem) 0; width:23rem;
+    padding:.95rem; max-height:calc(44.1rem - var(--bar) - 2rem); overflow:auto; color:var(--ink);
+  }
+  #themes strong { display:block; margin:.45rem .55rem .6rem; font-size:.82rem }
+  #themes a { font-size:.84rem; padding:.52rem }
+  #themes b { color:#5b6b82 }
+  .launchers { display:grid; grid-template-columns:repeat(4,1fr); padding-bottom:.85rem; margin-bottom:.85rem; border-bottom:var(--border) }
+  .launchers .shortcut { width:auto; height:auto; flex-direction:column; font-size:.72rem; font-weight:400; gap:.28rem; white-space:nowrap }
+  .launchers .art { width:2.35rem; height:2.35rem }
+
+  .window { inset:8% 17.3rem 7% 8.2rem; background:#f9fbff; z-index:2 }
+  .window.full { inset:0; border:0; border-radius:0 }
+  header { background:linear-gradient(110deg,#e7f4ff,#eff5ff); padding:0 0 0 1rem; cursor:move; touch-action:none }
+  h1 { font-size:.86rem; font-weight:600 }
+  header button { width:2.66rem; height:2.24rem; padding:0; display:grid; place-items:center; border-radius:0 }
+  header button svg { width:.96rem; height:.96rem; stroke-width:1.6 }
+  header button:hover { background:var(--faint) }
+  header .close:hover { color:white; background:#da4047 }
+  header .close svg { width:1.15rem; height:1.15rem }
+  .content { font-size:.91rem }
+  .chat nav { background:#eff5fc }
+  .chat nav button { padding:.85em 1em }
+  .chat .selected { background:#dceaff; color:#1855ba; font-weight:600 }
+  .chat p,.activity,.search { background:white; box-shadow:0 2px 5px #3249650a }
+  .chat p { width:fit-content; border:var(--border) }
+  .portrait { background-position:58% center }
+  .calendar div:not(.today) { background:white }
+  dialog { background:#fbfdff }
+}
+html[data-theme=cute] .wall { mask-image:none; background-size:cover; background-position:50% bottom }

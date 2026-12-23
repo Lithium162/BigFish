@@ -1,0 +1,91 @@
+.notice { position:absolute; top:1rem; left:50%; transform:translateX(-50%); z-index:5; pointer-events:none; background:var(--ink); color:var(--panel); border-radius:2rem; padding:.55rem 1rem; font-size:.9rem; box-shadow:var(--shadow) }
+.window,.pet span,.notice { animation-duration:var(--motion) }
+.notice { animation-name:rise }
+.cells { max-width:6rem; overflow:hidden; gap:min(.11rem,1%) }
+.cells i { flex:1 1 .4rem; min-width:0 }
+.stat b { width:auto; min-width:1.65em }
+dialog p { white-space:pre-line; max-height:23rem; overflow:auto }
+.chat { grid-template-columns:30% minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
+.chat nav,.thread,.replies { overflow:auto; scrollbar-width:thin }
+.chat nav { padding:.55rem }
+.chat nav button { display:flex; align-items:center; gap:.56rem; padding:.75rem .54rem; margin-bottom:.2rem; font-size:.94em }
+.chat nav button i { flex:none; display:grid; place-items:center; width:2.15rem; height:2.15rem; background:var(--accent); color:var(--button-ink); font-style:normal; border-radius:38%; font-weight:bold }
+[data-theme=cute] .chat nav button:nth-child(3n+2) i { background:#308e87 }
+[data-theme=cute] .chat nav button:nth-child(3n+3) i { background:#9169bb }
+.chat nav span { flex:1; min-width:0 }
+.chat nav small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-weight:400; margin-top:.18rem; opacity:.66 }
+.chat nav b { font:bold .74rem/1.26rem Arial; text-align:center; min-width:1.26rem; background:#e54557; color:white; border-radius:1rem }
+.chat nav em { font-size:.75em; font-style:normal }
+.chat article { padding:0; display:flex; flex-direction:column; min-height:0 }
+.thread-title { padding:.82rem 1.12rem; border-bottom:var(--border); font-weight:600 }
+.thread-title small { margin-left:.5em; font-weight:400 }
+.thread { flex:1; padding:1rem 1.2rem; min-height:0 }
+.stamp { text-align:center; font-size:.8em; opacity:.62; margin:.4rem }
+.line { margin-bottom:.65rem; display:grid; justify-items:start }
+.line small,.typing { opacity:.68; margin:0 .23rem }
+.chat .line p { max-width:88%; padding:.58rem .87rem; margin:.2rem 0 0; border-radius:.2rem .84rem .84rem; line-height:1.55; overflow-wrap:anywhere; white-space:pre-wrap }
+.line.mine { justify-items:end }
+.chat .mine p { background:var(--accent); color:var(--button-ink); border-radius:.84rem .2rem .84rem .84rem }
+.replies { max-height:45%; flex:none; display:grid; gap:.4rem; border-top:var(--border); padding:.7rem 1rem; background:var(--panel) }
+.replies .activity { padding:.53rem .8rem; gap:.18rem; color:var(--accent); overflow-wrap:anywhere }
+.activity strong { font-weight:600 }
+.activity:disabled { opacity:.75 }
+.deficit { color:#e34951; opacity:1 }
+.empty { padding:3em; text-align:center }
+.calendar { gap:.55rem; padding:1rem }
+.calendar div { min-height:3.4rem }
+.calendar button { color:var(--accent) }
+
+html:has(#debug) { --side:clamp(330px,27vw,460px); font-size:min(calc((100vw - var(--side)) * .0097),1.68dvh) }
+html.fold:has(#debug) { --side:0px; font-size:min(.95vw,1.68dvh) }
+body:has(#debug) { padding-right:var(--side) }
+body:has(#debug) dialog { right:var(--side) }
+#debug { position:fixed; inset:0 0 0 auto; width:var(--side); padding:0 15px 36px; overflow:auto; scrollbar-width:thin; z-index:10; background:#f3f6fa; color:#20344e; font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif; user-select:text; overflow-wrap:anywhere; color-scheme:light }
+#debug * { box-sizing:border-box }
+.debug-head,#tabs,.bar,#debug .field label { display:flex; align-items:center; gap:6px }
+.debug-head,#debug .field label { justify-content:space-between }
+.debug-head { padding:16px 0 10px; font-size:17px }
+.debug-head small { color:#217664; font-size:12px }
+#debug button,#debug input,#debug select { padding:6px 9px; font:inherit; font-size:13px; border-radius:6px; border:1px solid #ccd7e6; background:white; color:#234161; min-width:0 }
+#debug button { flex:none; font-weight:500 }
+#debug button:hover { border-color:#4491ec; color:#1264c8 }
+#debug input:focus,#debug select:focus { outline:2px solid #72abf5 }
+#debug input[type=checkbox] { width:18px; height:18px; accent-color:#226bdb }
+#tabs { position:sticky; top:0; background:#f3f6fa; padding:6px 0; z-index:2 }
+#tabs button { flex:1 }
+#debug .active,#debug #newGame,#debug #jump { background:#246fe5; border-color:#246fe5; color:white }
+#feedback { font-size:13px; color:#226255; position:sticky; top:47px; z-index:2; background:#f3f6fa }
+#debug h3 { margin:17px 0 6px; font-size:15px }
+#debug p,#debug small { font-size:12px; color:#536883; margin:6px 0; white-space:pre-wrap }
+#statsInputs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; font-size:12px }
+#statsInputs input { margin-top:3px }
+#debug .bar { margin:8px 0 }
+#debug select { flex:1 }
+#debug details,#debug .log,#eventPreview:not(:empty) { margin:9px 0; padding:10px; border:1px solid #dce4ef; border-radius:9px; background:white }
+#debug details details { background:#f7f9fc; padding:8px }
+#debug summary { cursor:pointer; font-weight:600 }
+#debug details details summary { font-size:13px; font-weight:500 }
+#debug details[open]>summary { margin-bottom:10px; color:#1354a9 }
+#debug .field { display:grid; grid-template-columns:1fr auto; gap:2px 5px; border-top:1px solid #dee6ef; padding:9px 0; font-size:13px }
+#debug .field label { grid-column:1; min-width:0 }
+#debug .field small { grid-column:1/-1; margin:0 }
+#debug .field button { grid-column:2; grid-row:1 }
+#debug .field input:not([type=checkbox]),#debug .field select { width:42%; flex:none }
+#debug .field input[type=text]:focus { width:65% }
+#debug #filter { position:sticky; top:69px; z-index:1; box-shadow:0 1px 5px #25497118; padding:9px }
+.slots { display:flex; gap:2px }
+.slots span { flex:1; text-align:center; background:#eaf2ff; border-radius:4px; color:#205190 }
+#debug .slots small { display:block; margin:0 }
+.fold #debug { inset:8px 8px auto auto; width:auto; padding:0; border-radius:6px }
+.fold #debug>:not(.debug-head),.fold .debug-head strong { display:none }
+.fold .debug-head { padding:0 }
+
+/* 调试时为消息和选项留出更多空间。 */
+html:has(#debug):not(.fold) .content { font-size:1.06rem }
+html[data-theme=cute]:has(#debug):not(.fold) .window:not(.full) { inset:4% 2rem 4% 8rem }
+html[data-theme=cute]:has(#debug):not(.fold) .window:not(.full):has(.stories) { right:17.3rem }
+#debug #statsInputs small { display:block; margin:2px 0; font-size:11px }
+#debug .debug-head { position:sticky; top:0; background:#f3f6fa; z-index:3 }
+#debug #tabs { top:52px }
+#debug #feedback { top:99px }
+#debug #filter { top:121px }

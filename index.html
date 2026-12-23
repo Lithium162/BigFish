@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="cute">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>大肥鱼 · 学期桌面</title>
+  <link rel="stylesheet" href="desktop.css">
+  <link rel="stylesheet" href="cloud.css">
+  <link rel="stylesheet" href="laptop.css">
+  <script defer src="icons.js"></script>
+  <link rel="stylesheet" href="game.css">
+  <script defer src="data.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="engine.js"></script>
+  <script defer src="desktop.js"></script>
+  <script defer src="debug.js"></script>
+  <script defer src="keyboard.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+    <defs>
+      <linearGradient id="chatBlue" x2="0" y2="1"><stop stop-color="#62dfff"/><stop offset="1" stop-color="#1774ff"/></linearGradient>
+      <linearGradient id="planet" x2=".6" y2="1"><stop stop-color="#6fffd2"/><stop offset=".48" stop-color="#14c5df"/><stop offset="1" stop-color="#374dec"/></linearGradient>
+      <linearGradient id="bowl" x2=".3" y2="1"><stop stop-color="#f9feff"/><stop offset="1" stop-color="#7eeaff"/></linearGradient>
+    </defs>
+  </svg>
+  <div class="laptop">
+    <div class="lid" aria-hidden="true"><i class="camera"></i></div>
+    <main id="desktop">
+      <section class="surface" aria-label="电脑桌面">
+        <div class="wall" aria-hidden="true"></div>
+        <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <nav class="apps" aria-label="桌面应用"></nav>
+        <button class="pet" aria-label="和大肥鱼打招呼"><span role="status"></span></button>
+        <div class="notice" role="status" hidden></div><section class="stats" aria-label="我的属性"></section>
+        <section class="window" hidden>
+          <header>
+            <h1></h1>
+            <button class="system minimize" data-icon="minus" aria-label="最小化"></button>
+            <button class="system maximize" data-icon="max" aria-label="最大化"></button>
+            <button class="close" data-icon="close" aria-label="关闭窗口"></button>
+          </header>
+          <div class="content"></div>
+        </section>
+        <nav class="switch" aria-label="桌面风格">
+          <button aria-label="上一版" title="上一版 (←)" data-icon="left"></button>
+          <button class="current" title="选择风格 (1–5)" aria-expanded="false" aria-controls="themes"></button>
+          <button aria-label="下一版" title="下一版 (→)" data-icon="right"></button>
+          <div id="themes" hidden></div>
+        </nav>
+      </section>
+      <footer>
+        <div class="place"><i data-icon="pin"></i>宿舍</div>
+        <div class="week"><i data-icon="date"></i>第 <b id="week"></b> 周</div>
+        <button class="system running" hidden></button>
+        <button class="advance"></button>
+        <div class="energy"><i data-icon="bolt"></i><span>精力</span><div class="cells"></div><b></b></div>
+        <div class="wallet"><i data-icon="wallet"></i><span>电子钱包</span><b></b></div>
+        <div class="system tray">
+          <i data-icon="wifi" aria-hidden="true"></i><i data-icon="volume" aria-hidden="true"></i>
+          <button class="clock" data-app="3" title="打开日历"></button>
+        </div>
+      </footer>
+    </main>
+    <div class="base" aria-hidden="true">
+      <div class="deck">
+        <div class="keyboard"></div>
+      </div>
+    </div>
+  </div>
+  <dialog aria-labelledby="prompt">
+    <h2 id="prompt"></h2><p></p>
+    <form method="dialog"><button value="back">取消</button><button class="primary" value="ok"></button></form>
+  </dialog>
+</body>
+</html>
+

@@ -1,0 +1,4 @@
+*.cmd text eol=crlf
+*.png binary
+*.xlsx binary
+策划/*.md -text

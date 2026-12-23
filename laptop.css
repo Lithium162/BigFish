@@ -1,0 +1,48 @@
+/* 整机用同一比例缩放。机身宽 100、高 56，屏幕净宽 78.4，净高 44.1。 */
+html { font-size:min(.95vw,1.68dvh); background:#000 }
+body { height:100dvh; display:grid; place-items:center; overflow:hidden }
+.laptop {
+  position:relative; width:100rem; height:56rem;
+  --lid-width:80.4rem;
+  --lid-height:46.9rem;
+  --display-top:1.7rem;
+}
+.lid {
+  position:absolute; inset:0 0 auto; margin:auto; height:var(--lid-height); width:var(--lid-width);
+  border-radius:1.48rem 1.48rem .72rem .72rem;
+  background:linear-gradient(114deg,#24272d 0%,#101216 29%,#101115 72%,#1b1d22);
+  border:.1rem solid #636870;
+  box-shadow:inset 0 .08rem .14rem #ffffff3d,inset 0 0 0 .25rem #090b0e;
+}
+.camera {
+  position:absolute; width:.89rem; aspect-ratio:1; left:50%; top:.74rem;
+  transform:translate(-50%,-50%); border-radius:50%;
+  background:radial-gradient(circle at 37% 32%,#c2e5ff 0 4%,transparent 12%),
+             radial-gradient(circle,#152541 0 16%,#214877 21%,#0a111b 39%,#05070a 48%,#30353d 57%,#111419 70%);
+  box-shadow:0 0 0 .065rem #606874,0 0 0 .16rem #07090e;
+}
+#desktop {
+  position:absolute; top:var(--display-top); left:10.8rem; width:78.4rem; aspect-ratio:16/9;
+  border-radius:.43rem; box-shadow:0 0 0 .16rem #07090c;
+}
+/* 确认框与暗幕只覆盖显示器。 */
+dialog { bottom:8.5rem; font-size:1rem }
+.laptop:has(+ dialog[open]) #desktop { isolation:isolate }
+.laptop:has(+ dialog[open]) #desktop::after {
+  content:""; position:absolute; inset:0; z-index:5; background:#10162255; backdrop-filter:blur(.3rem)
+}
+
+/* 底座与键盘只用两个灰色面。键盘向前倾斜，与两侧轮廓共用透视。 */
+.base {
+  position:absolute; top:var(--lid-height); inset-inline:0; bottom:0;
+  clip-path:polygon(9.8% 0,90.2% 0,100% 100%,0 100%);
+  background:#343941; pointer-events:none;
+}
+.deck {
+  width:var(--lid-width); height:19.12rem; margin:auto; padding:1.6rem 6.3rem 2.1rem;
+  transform-origin:50% 0; transform:perspective(90.1rem) rotateX(67.5deg);
+}
+.keyboard { height:100%; display:grid; grid-template-rows:repeat(5,1fr); gap:.46rem }
+.key-row { display:flex; gap:.44rem }
+.key-row i { flex:var(--size,1); border-radius:.32rem; background:#191d24 }
+.key-row .pressed { background:#7083a0 }
