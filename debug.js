@@ -28,7 +28,7 @@ if (debugMode) {
       <input type="search" id="filter" placeholder="搜索参数、事件名称、节点或 ID">
       <p>前置事件用“和”连接。条件示例为 学业&gt;=20，选项=4018。多个条件用逗号分隔。</p>
       <div id="groups"></div>
-      <p>Token 交易、养成效率、考试判定、结局和报告参数随对应系统开放。</p>
+      <p>养成效率、考试判定、结局和报告参数随对应系统开放。</p>
     </div>
     <div id="result" hidden></div>`;
   const feedback = message => $('#feedback').textContent=message;
@@ -56,19 +56,25 @@ if (debugMode) {
   function showResults() {
     const {report:r,plan:p}=game;
     const last=game.log.at(-1);
-    const line=l=>`<div class="log">第 ${l.week} 周 · ${l.event} / ${l.option ?? '无选项'} · ${esc(eventById(game,l.event).name)}
-      <p>消耗 ${Object.entries(l.cost).map(([k,v])=>k+v).join('、')||'无'}</p>
+    const line=l=>`<div class="log">第 ${l.week} 周 · ${l.position?'第 '+l.position+' 格 · ':''}${l.source} · ${l.event} / ${l.option ?? '无选项'} · ${esc(eventById(game,l.event).name)}
+      <p>消耗 ${Object.entries(l.cost).map(([k,v])=>k+v).join('、')||'无'}${l.tokens?' · Token 用量 '+l.tokens:''}</p>
       ${keys.filter(k=>l.before[k]!==l.after[k] || l===last).map(k=>k+' '+l.before[k]+' → '+l.after[k]).join(' · ')}</div>`;
     $('#result').innerHTML=`<h3>第 ${game.week} 周 · 种子 ${game.seed}</h3>${prettyPlan(p)}
       <p>可重复抽中 ${r.repeat.join('、')||'无'}，剩余 ${game.week in p.slots?game.count-r.repeat.length:0} 个名额</p>
       <p>非重复抽中 ${r.once.join('、')||'无'}，本周 ${r.quota} 个名额，剩余 ${r.remaining}，顺延至下周 ${game.carry}</p>
+      <h3>周日程 · ${game.schedule.phase==='off'?'特殊周':game.schedule.phase==='planning'?'规划中':'执行中'}</h3>
+      ${game.schedule.phase==='off'?'':Array.from({length:slotCount},(_,i)=>{
+        const w=game.schedule,r=w.results[i];
+        return `<p>${i+1}　${w.ids[i]??'待安排'} ${r?esc(deltaText(r))+' '+r.options.join('、')+' '+esc(r.reason):i===w.index&&w.phase!=='planning'?'← 当前格 '+esc(w.error):''}</p>`;
+      }).join('')}
+      ${activities(game).map(e=>`<p>${esc(e.pre)} → ${esc(eventTitle(e))} · ${esc(excluded(game,e)||'已解锁')}</p>`).join('')}
       <h3>当前节点与队列</h3>${game.pending.map(t=>`<div>${t.id} · ${t.chat?book.chats[t.chat].name+' / '+t.node+' · '+(t.waiting?'待选':t.pos+' 条已发'):'浏览器'}</div>`).join('') || '已处理完毕'}
-      <h3>最近结算</h3>${last?line(last):'暂无行动'}
+      <h3>Token 用量</h3><p>本周 ${tokenUsage(game,game.week)} · 学期累计 ${tokenUsage(game)}</p><h3>最近结算</h3>${last?line(last):'暂无行动'}
       <details open><summary>周初候选和排除原因</summary>${game.events.map(e=>`<p>${esc(eventTitle(e))} · ${e.trigger}${e.trigger==='随机'?' / '+(e.repeat?'可重复':'非重复')+' / 权重 '+e.weight:''}<br>${esc(r.reasons[e.id] || (e.trigger==='随机'?'候选':'开放'))}${r.reasons[e.id]&&game.offered.includes(e.id)?' → 本周已投放':''}</p>`).join('')}</details>
       <details><summary>行动日志（${game.log.length}）</summary>${[...game.log].reverse().map(line).join('')}</details>
       <details><summary>完成记录</summary>${game.completed.map(c=>'第 '+c.week+' 周 · '+c.id+(c.mock?' 模拟':'')).join('<br>')}</details>`;
   }
-  const presets=new Map(JSON.parse(localStorage.getItem('qtalk.presets') ?? '[]'));
+  const presets=new Map(JSON.parse(localStorage.getItem('qtalk.v3.presets') ?? '[]'));
   function presetList() {
     $('#presets').replaceChildren(...Array.from(presets.keys(),n=>new Option(n,n)));
   }
@@ -95,7 +101,7 @@ if (debugMode) {
     if (err) {feedback(err); renderFields(); return;}
     overrides=values;
     config={...defaults,...values};
-    localStorage.setItem('qtalk.config',JSON.stringify(values));
+    localStorage.setItem('qtalk.v3.config',JSON.stringify(values));
     game.stats.精力=Math.min(game.stats.精力,config.cap);
     feedback('参数已保存，按各项标注时间生效。');
     renderFields();
@@ -105,7 +111,7 @@ if (debugMode) {
     const n=$('#presetName').value.trim();
     if (!n) return feedback('请填写方案名称');
     presets.set(n,overrides);
-    localStorage.setItem('qtalk.presets',JSON.stringify([...presets]));
+    localStorage.setItem('qtalk.v3.presets',JSON.stringify([...presets]));
     presetList();
     $('#presets').value=n;
     feedback('已保存 '+n);
@@ -246,10 +252,15 @@ if (debugMode) {
       return '<h4>节点 '+node+'</h4>'+lines.map(m=>'<p>'+esc(book.people[m.sender].name+' · '+m.text)+'</p>').join('')+
         (to==='CHOICE'?replies.map(o=>'<b>'+esc(o.id+' '+o.text+' '+quoteAction(game,config,o.id).summary)+'</b>'+walk(o.to)).join(''):walk(to));
     }
+    const chain=game.events.filter(t=>pieces(t.pre).includes(String(e.id))).map(t=>t.id);
     $('#eventPreview').innerHTML='<strong>'+esc(eventTitle(e))+'</strong><p>'+esc(excluded(game,e)||'满足开放条件')+'</p>'+
+      '<p>前置 '+esc(e.pre||'无')+' → '+e.id+' → 后续 '+(chain.join('、')||'无')+'</p>'+
+      (e.schedule?'<p>日程基础 · '+esc(quoteAction(game,config,e.id,moodMultiplier(game,config)).summary||'无')+'</p>':'')+
       (e.chat?walk(e.start):esc(quoteAction(game,config,e.id).summary || '免费'));
   });
   $('#force').onclick=onEvent(e=>{
+    if (e.schedule) return feedback('请从桌面底栏安排日程。可先模拟完成其前置。');
+    if (slotChat(game)?.chat===e.chat) return feedback('请先完成该会话的日程。');
     const exists=game.pending.find(p=>p.id===e.id);
     if (!exists) offer(game,e,true);
     if (e.chat) {
@@ -262,6 +273,7 @@ if (debugMode) {
     openApp(e.chat?0:1);
   });
   function simulate(ids) {
+    if (ids.includes(slotChat(game)?.id)) return feedback('请先完成当前格。');
     for (const id of ids) {
       if (!done(game,id)) game.completed.push({id,week:game.week,mock:true});
       game.pending=game.pending.filter(p=>p.id!==id);

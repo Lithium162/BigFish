@@ -1,72 +1,38 @@
 const $ = selector => document.querySelector(selector);
-const themes = [
-  ['paper','纸上游鱼'], ['minimal','极简折纸'], ['cute','晴空云朵'],
-  ['pixel','像素黄昏'], ['abyss','深海终端']
-];
 const apps = ['Qtalk', '咕噜噜浏览器', '鱼缸', '日历'];
+const planApp = apps.length;
 const skills = [['tech','技术'],['book','学业'],['mood','心情']];
-const menu = $('#themes');
+const menu = $('#launchers');
 const panel = $('.window');
+const pet = $('.pet');
+const petHome = pet.parentElement;
 const dialog = $('dialog');
 const next = $('.advance');
-const switcher = $('.switch');
-const running = $('.running');
+const startButton = $('.start-button');
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 function showMenu(open) {
   menu.hidden = !open;
-  $('.current').setAttribute('aria-expanded',open);
+  startButton.setAttribute('aria-expanded',open);
 }
-function applyTheme() {
-  const i = themes.findIndex(([id]) => id === location.hash.slice(1));
-  styleIndex = i < 0 ? 2 : i;
-  const [id,title] = themes[styleIndex];
-  const cloud = id === 'cute';
-  document.documentElement.dataset.theme = id;
-  document.title = title+' · 大肥鱼的学期桌面';
-  // 云朵版将主题切换收到任务栏的开始菜单，保留旧的 #cute 入口。
-  if (cloud) $('footer').prepend(switcher);
-  else $('.surface').append(switcher);
-  $('.current').innerHTML = cloud ? icon('start') : '<b>0'+(styleIndex+1)+'</b>'+title;
-  $('.current').title = cloud ? '开始 · 应用和桌面风格' : '选择风格 (1–5)';
-  $('.current').setAttribute('aria-label',$('.current').title);
-  $('.pet').hidden = cloud;
-  panel.hidden = activeApp < 0;
-  maximize(false);
-  menu.innerHTML = themes.map(([name,label],n) =>
-    `<a href="#${name}" aria-current="${n===styleIndex}"><b>0${n+1}</b>${label}${n===styleIndex ? icon('tick') : ''}</a>`).join('');
-  $('.apps').innerHTML = apps.map((label,n) =>
-    `<button class="shortcut" data-app="${n}"><span class="art">${appArt(n,id)}</span><span>${label}</span></button>`).join('');
-  if (cloud) {
-    menu.insertAdjacentHTML('afterbegin','<strong>应用</strong><div class="launchers">'+$('.apps').innerHTML+'</div><strong>桌面风格</strong>');
-  }
-  showMenu(false);
-  updateView();
-}
-function choose(n) { location.hash = themes[(n+themes.length)%themes.length][0]; }
-window.addEventListener('hashchange',applyTheme);
-$('.switch button:first-child').onclick = () => choose(styleIndex-1);
-$('.switch button:nth-child(3)').onclick = () => choose(styleIndex+1);
-$('.current').onclick = () => showMenu(menu.hidden);
+const shortcuts = apps.map((label,n) =>
+  `<button class="shortcut" data-app="${n}"><span class="art">${appArt(n)}</span><span>${label}</span></button>`).join('');
+$('.apps').innerHTML = shortcuts;
+menu.innerHTML = shortcuts;
+startButton.onclick = () => showMenu(menu.hidden);
 document.addEventListener('click', e => {
-  if (!e.target.closest('.current')) showMenu(false);
+  if (!startButton.contains(e.target)) showMenu(false);
 });
 document.addEventListener('keydown', e => {
-  if (dialog.open || e.target.closest('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key === 'Escape') {
-    if (!menu.hidden) showMenu(false);
-    else openApp(-1);
-  }
-  if (e.key === 'ArrowLeft') choose(styleIndex-1);
-  if (e.key === 'ArrowRight') choose(styleIndex+1);
-  if (/^[1-5]$/.test(e.key)) choose(Number(e.key)-1);
+  if (e.key !== 'Escape' || dialog.open || e.target.closest('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (menu.hidden) openApp(-1);
+  else showMenu(false);
 });
 
-
-let styleIndex, activeApp=-1, speechTimer, playTimer, noticeTimer;
+let activeApp=-1, playTimer, noticeTimer;
 const debugMode = new URLSearchParams(location.search).get('debug')==='1';
-const slot = 'qtalk.v1.'+(debugMode?'test':'normal');
+const slot = 'qtalk.v3.'+(debugMode?'test':'normal');
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-let overrides = debugMode ? JSON.parse(localStorage.getItem('qtalk.config') ?? '{}') : {};
+let overrides = debugMode ? JSON.parse(localStorage.getItem('qtalk.v3.config') ?? '{}') : {};
 let config = {...defaults,...overrides};
 let saved = JSON.parse(localStorage.getItem(slot));
 let game,opening;
@@ -90,7 +56,7 @@ function restart() {
   openApp(-1);
 }
 function save() {
-  if (window===window.top) localStorage.setItem(slot,JSON.stringify({game,opening}));
+  localStorage.setItem(slot,JSON.stringify({version:3,game,opening}));
 }
 function track(k) {
   const [low,high]=game.bounds[k] ?? [0,Math.max(1,config['init.'+k],game.stats[k])];
@@ -98,27 +64,23 @@ function track(k) {
   return `<div class="track"><i style="width:${width}%"></i></div>`;
 }
 function refresh() {
+  // 鱼缸和桌面共用同一块画布，切换窗口时保留正在播放的动作。
+  const petHost = activeApp===2 ? $('.portrait') : petHome;
+  if (pet.parentElement!==petHost) petHost.append(pet);
   const v=game.stats;
   document.documentElement.style.setProperty('--motion',config.motion+'ms');
   $('#week').textContent=game.week;
   $('.energy b').textContent=v.精力+'/'+config.cap;
   $('.energy').title='下周恢复至 '+recovery(game,config)+' / '+config.cap;
   $('.cells').innerHTML=Array.from({length:config.cap},(_,i)=>'<i class="'+(i<v.精力?'on':'')+'"></i>').join('');
-  $('.wallet b').textContent='¥ '+v.资金.toLocaleString('en-US');
   $('.stats').innerHTML=skills.map(([glyph,k])=>
     `<div class="stat">${icon(glyph)}<span>${k}</span>${track(k)}<b>${v[k]}</b></div>`).join('');
   document.querySelectorAll('.shortcut .art').forEach(el=>{
     const chat=el.parentNode.dataset.app==='0';
     el.dataset.badge=chat ? game.pending.filter(p=>p.unread).length || '' : '';
   });
-  next.innerHTML=panel.hidden?(game.week===term.weeks?'重新开局':'结束本周日程')+icon('next'):icon('back')+'返回桌面';
-  running.hidden=activeApp<0;
-  if (activeApp>=0) {
-    running.innerHTML=appArt(activeApp,'cute');
-    running.title=(panel.hidden?'还原':'最小化')+apps[activeApp];
-    running.setAttribute('aria-label',running.title);
-    running.setAttribute('aria-pressed',!panel.hidden);
-  }
+  const action=isTraining(game)?(game.schedule.phase==='planning'?'安排本周日程':'继续本周日程'):(game.week===term.weeks?'重新开局':'结束本周日程');
+  next.innerHTML=panel.hidden ? action+icon('next') : icon('back')+'返回桌面';
   save();
   if (debugMode) window.refreshDebug?.();
 }
@@ -129,14 +91,6 @@ function notice(text) {
   $('.notice').hidden=false;
   noticeTimer=setTimeout(()=>$('.notice').hidden=true,config.stay);
 }
-const quotes=['咕噜！今天也在宿舍陪你。','我刚刚学会了吐泡泡。','要不要一起去图书馆？','先歇一会儿吧，我替你盯着消息。'];
-let quote=0;
-$('.pet').onclick=()=>{
-  const bubble=$('.pet span');
-  bubble.textContent=quotes[quote++ % quotes.length];
-  clearTimeout(speechTimer);
-  speechTimer=setTimeout(()=>bubble.textContent='',config.stay);
-};
 function ask(title,note,action,callback) {
   $('#prompt').textContent=title;
   $('dialog p').textContent=note;
@@ -150,14 +104,17 @@ function askRestart() {
 }
 next.onclick=()=>{
   if (!panel.hidden) return openApp(-1);
+  if (isTraining(game)) return continuePlan();
   if (game.week===term.weeks) return askRestart();
   const left=game.pending.filter(p=>!game.completed.some(r=>r.id===p.id && r.week===game.week));
   const names=left.map(p=>eventById(game,p.id).name);
-  const info=names.length?'还有 '+names.length+' 项未处理，本周选项将关闭。\n'+names.join('、'):'本周事件已处理。';
+  const reminder='本周选项将关闭。';
+  const info=names.length?'还有 '+names.length+' 项未处理，'+reminder+'\n'+names.join('、'):'本周事件已处理。';
   ask('结束第 '+game.week+' 周？',info+'\n精力 '+game.stats.精力+' → '+recovery(game,config)+' / '+config.cap+'，聊天记录保留。','进入下一周',()=>changeWeek(game.week+1));
 };
 function actionButton(a) {
-  const bill=quoteAction(game,config,a.id);
+  const rate=a.node && current(game,game.contact)?.position?game.schedule.active.multiplier:1;
+  const bill=quoteAction(game,config,a.id,rate);
   return `<button class="activity" data-action="${a.id}" ${bill.error?'disabled':''}>
     <strong>${esc(a.text ?? a.name)}</strong>${bill.summary?'<small>'+esc(bill.summary)+'</small>':''}
     ${bill.error?'<small class="deficit">'+esc(bill.error)+'</small>':''}</button>`;
@@ -170,7 +127,9 @@ function renderChat() {
   if (game.contact===2001 && !list.includes(2001)) list.unshift(2001);
   if (!list.includes(game.contact)) game.contact=list[0] ?? null;
   const chat=game.contact;
-  if (!chat) return '<div class="empty">本周暂无消息</div>';
+  const missed=isTraining(game)?greetingIds.filter(id=>!done(game,id) && !game.pending.some(t=>t.id===id)):[];
+  const reminders=missed.map(id=>`<button data-greet="${id}">和${esc(book.chats[eventById(game,id).chat].name)}打招呼</button>`).join('');
+  if (!chat) return `<div class="chat"><nav>${reminders}</nav><div class="empty">本周暂无消息</div></div>`;
   const p=current(game,chat);
   if (p) p.unread=false;
   const nav=list.map(id=>{
@@ -191,17 +150,25 @@ function renderChat() {
   }).join('');
   let replies='';
   if (p?.manual) replies='<button class="primary" data-begin>开始对话</button>';
-  else if (p?.waiting) replies=book.choices.filter(o=>o.node===p.node).map(actionButton).join('');
+  else if (p?.waiting) {
+    replies=choicesFor(p).map(actionButton).join('');
+    if (p.position && blockedChoices(game,config)) replies+='<button class="primary" data-skip>全部回复不可选 · 跳过此格</button>';
+  }
   else if (p) {
     const m=book.nodes[p.node][p.pos];
     playTimer=setTimeout(()=>{
       playOne(game,p);
+      if (greetingIds.includes(p.id) && done(game,p.id)) {
+        const unlocked=available(game).find(e=>pieces(e.pre).includes(String(p.id)));
+        if (unlocked) notice('已解锁「'+unlocked.name+'」，现在可以返回日程。');
+      }
       updateView();
     },config.instant?0:config['delay.'+p.node+'.'+m.seq]/config.speed);
   }
   const item=book.chats[chat];
-  return `<div class="chat"><nav>${nav}</nav><article>
-    <div class="thread-title">${esc(item.name)} <small>${item.kind} · ${p?esc(eventById(game,p.id).name):'暂无新消息'}</small></div>
+  const back=isTraining(game)?'<button data-plan-open>'+(p?.position?'日程 '+p.position+'/5':'返回日程')+' ›</button> ':'';
+  return `<div class="chat"><nav>${nav}${reminders}</nav><article>
+    <div class="thread-title">${back}${esc(item.name)} <small>${item.kind} · ${p?esc(eventById(game,p.id).name):'暂无新消息'}</small></div>
     <div class="thread">${lines}${p&&!p.manual&&!p.waiting?'<small class="typing">正在输入…</small>':''}</div>
     ${replies?'<div class="replies">'+replies+'</div>':''}</article></div>`;
 }
@@ -237,35 +204,55 @@ function renderApp() {
     input.oninput();
   }
   if (activeApp===2) content.innerHTML=`<div class="tank"><div class="portrait"></div><article><h2>${esc(book.people[1001].name)}</h2><p>已陪伴你走过 ${(game.week-1)*7} 天</p>
-    ${['亲密度','自主性','策略值','Token'].map(k=>`<div class="fish-stat">${k}${track(k)}${game.stats[k]}</div>`).join('')}
+    ${['亲密度','智慧值'].map(k=>`<div class="fish-stat">${k}${track(k)}${game.stats[k]}</div>`).join('')}
+    <section class="usage"><b>Token 用量</b>
+      <div>本周 <strong data-usage="week">${tokenUsage(game,game.week)}</strong></div>
+      <div>本学期 <strong data-usage="term">${tokenUsage(game)}</strong></div>
+    </section>
     <button class="primary" data-contact="2001">在 Qtalk 聊天</button></article></div>`;
-  if (activeApp===3) content.innerHTML='<div class="calendar">'+Array.from({length:term.weeks},(_,i)=>{
-    const n=i+1;
-    return `<div class="${n===game.week?'today':n<game.week?'past':''}">第 ${n} 周<small>${term.labels[n] ?? (n===game.week?'本周':'')}</small></div>`;
-  }).join('')+'<button data-restart>重新开局</button></div>';
+  if (activeApp===3) content.innerHTML=calendarPage();
+  if (activeApp===planApp) content.innerHTML=planner();
 }
 function updateView() {
   clearTimeout(playTimer);
+  if (game.schedule.phase==='next') {
+    runSchedule(game,config);
+    return continuePlan();
+  }
+  if (game.schedule.phase==='complete') {
+    opening=closeSchedule(game,config);
+    openApp(3);
+    notice('进入第 '+game.week+' 周 · 上周已结算');
+    return;
+  }
   if (!panel.hidden) renderApp();
   refresh();
 }
 function openApp(index) {
-  if (index!==activeApp) {
-    maximize(false);
-    $('.content').replaceChildren();
-  }
+  if (index!==activeApp) $('.content').replaceChildren();
   activeApp=index;
   panel.hidden=index<0;
-  $('.pet span').textContent='';
-  if (index>=0) $('h1').textContent=apps[index];
+  if (index>=0) $('h1').textContent=index===planApp?'周日程':apps[index];
   updateView();
 }
+$('.content').onchange=e=>{
+  if ('replace' in e.target.dataset) {
+    editSchedule(game,+e.target.dataset.replace,+e.target.value);
+    updateView();
+  }
+};
 $('#desktop').addEventListener('click',e=>{
   const button=e.target.closest('button');
   if (!button) return;
   const data=button.dataset;
-  if ('app' in data) openApp(+data.app);
-  else if ('contact' in data) {
+  if ('app' in data) {
+    openApp(+data.app);
+  } else if ('planOpen' in data) {
+    openApp(planApp);
+  } else if ('greet' in data) {
+    resumeGreeting(game,+data.greet);
+    openApp(0);
+  } else if ('contact' in data) {
     game.contact=+data.contact;
     openApp(0);
   } else if ('restart' in data) askRestart();
@@ -284,43 +271,9 @@ $('#desktop').addEventListener('click',e=>{
     }
     if (opt) settle();
     else ask(eventById(game,id).name,quoteAction(game,config,id).summary || '无需消耗资源。',id===3023?'加入群聊':'确认参加',settle);
-  }
+  } else calendarClick(data);
 });
-// 窗口最小化时保留聊天对象、搜索结果和滚动位置。
-function toggleWindow() {
-  panel.hidden = !panel.hidden;
-  if (panel.hidden) clearTimeout(playTimer);
-  else if (activeApp===0) return updateView();
-  refresh();
-}
-function maximize(full) {
-  panel.classList.toggle('full',full);
-  panel.style.translate = '';
-  $('.maximize').innerHTML = icon(full ? 'restore' : 'max');
-  $('.maximize').setAttribute('aria-label',full ? '还原窗口' : '最大化');
-}
-$('.minimize').onclick = running.onclick = toggleWindow;
-$('.maximize').onclick = () => maximize(!panel.classList.contains('full'));
 $('.close').onclick = () => openApp(-1);
-const titleBar = $('header');
-titleBar.ondblclick = e => {
-  if (themes[styleIndex][0]==='cute' && !e.target.closest('button')) $('.maximize').click();
-};
-titleBar.onpointerdown = e => {
-  if (themes[styleIndex][0]!=='cute' || e.target.closest('button') || panel.classList.contains('full')) return;
-  const box = panel.getBoundingClientRect();
-  const bounds = $('.surface').getBoundingClientRect();
-  const dx = e.clientX-box.left, dy = e.clientY-box.top;
-  titleBar.setPointerCapture(e.pointerId);
-  titleBar.onpointermove = event => {
-    // 拖动范围以笔记本的桌面为原点，排除边框、任务栏和外侧留黑。
-    const x = Math.max(0, Math.min(bounds.width-box.width,event.clientX-bounds.left-dx));
-    const y = Math.max(0, Math.min(bounds.height-box.height,event.clientY-bounds.top-dy));
-    panel.style.translate = (x-panel.offsetLeft)+'px '+(y-panel.offsetTop)+'px';
-  };
-};
-titleBar.onlostpointercapture = () => titleBar.onpointermove = null;
-window.addEventListener('resize',() => panel.style.translate = '');
 function updateClock() {
   const now = new Date();
   $('.clock').innerHTML = now.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})+
@@ -328,7 +281,4 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock,15000);
-
-
-
-applyTheme();
+updateView();

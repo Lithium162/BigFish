@@ -1,20 +1,18 @@
 .notice { position:absolute; top:1rem; left:50%; transform:translateX(-50%); z-index:5; pointer-events:none; background:var(--ink); color:var(--panel); border-radius:2rem; padding:.55rem 1rem; font-size:.9rem; box-shadow:var(--shadow) }
-.window,.pet span,.notice { animation-duration:var(--motion) }
+.window,.notice { animation-duration:var(--motion) }
 .notice { animation-name:rise }
-.cells { max-width:6rem; overflow:hidden; gap:min(.11rem,1%) }
-.cells i { flex:1 1 .4rem; min-width:0 }
 .stat b { width:auto; min-width:1.65em }
 dialog p { white-space:pre-line; max-height:23rem; overflow:auto }
 .chat { grid-template-columns:30% minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
 .chat nav,.thread,.replies { overflow:auto; scrollbar-width:thin }
 .chat nav { padding:.55rem }
-.chat nav button { display:flex; align-items:center; gap:.56rem; padding:.75rem .54rem; margin-bottom:.2rem; font-size:.94em }
+.chat nav button { display:flex; align-items:center; gap:.56rem; padding:.85em 1em; margin-bottom:.2rem; font-size:.94em }
 .chat nav button i { flex:none; display:grid; place-items:center; width:2.15rem; height:2.15rem; background:var(--accent); color:var(--button-ink); font-style:normal; border-radius:38%; font-weight:bold }
-[data-theme=cute] .chat nav button:nth-child(3n+2) i { background:#308e87 }
-[data-theme=cute] .chat nav button:nth-child(3n+3) i { background:#9169bb }
+.chat nav button:nth-child(3n+2) i { background:#308e87 }
+.chat nav button:nth-child(3n+3) i { background:#9169bb }
 .chat nav span { flex:1; min-width:0 }
 .chat nav small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; font-weight:400; margin-top:.18rem; opacity:.66 }
-.chat nav b { font:bold .74rem/1.26rem Arial; text-align:center; min-width:1.26rem; background:#e54557; color:white; border-radius:1rem }
+.chat nav b { font:bold .74rem/1.26rem var(--font); text-align:center; min-width:1.26rem; background:#e54557; color:white; border-radius:1rem }
 .chat nav em { font-size:.75em; font-style:normal }
 .chat article { padding:0; display:flex; flex-direction:column; min-height:0 }
 .thread-title { padding:.82rem 1.12rem; border-bottom:var(--border); font-weight:600 }
@@ -32,15 +30,11 @@ dialog p { white-space:pre-line; max-height:23rem; overflow:auto }
 .activity:disabled { opacity:.75 }
 .deficit { color:#e34951; opacity:1 }
 .empty { padding:3em; text-align:center }
-.calendar { gap:.55rem; padding:1rem }
-.calendar div { min-height:3.4rem }
-.calendar button { color:var(--accent) }
-
 html:has(#debug) { --side:clamp(330px,27vw,460px); font-size:min(calc((100vw - var(--side)) * .0097),1.68dvh) }
 html.fold:has(#debug) { --side:0px; font-size:min(.95vw,1.68dvh) }
 body:has(#debug) { padding-right:var(--side) }
 body:has(#debug) dialog { right:var(--side) }
-#debug { position:fixed; inset:0 0 0 auto; width:var(--side); padding:0 15px 36px; overflow:auto; scrollbar-width:thin; z-index:10; background:#f3f6fa; color:#20344e; font:14px/1.55 "Segoe UI","Microsoft YaHei UI",sans-serif; user-select:text; overflow-wrap:anywhere; color-scheme:light }
+#debug { position:fixed; inset:0 0 0 auto; width:var(--side); padding:0 15px 36px; overflow:auto; scrollbar-width:thin; z-index:10; background:#f3f6fa; color:#20344e; font:14px/1.55 var(--font); user-select:text; overflow-wrap:anywhere; color-scheme:light }
 #debug * { box-sizing:border-box }
 .debug-head,#tabs,.bar,#debug .field label { display:flex; align-items:center; gap:6px }
 .debug-head,#debug .field label { justify-content:space-between }
@@ -82,10 +76,67 @@ body:has(#debug) dialog { right:var(--side) }
 
 /* 调试时为消息和选项留出更多空间。 */
 html:has(#debug):not(.fold) .content { font-size:1.06rem }
-html[data-theme=cute]:has(#debug):not(.fold) .window:not(.full) { inset:4% 2rem 4% 8rem }
-html[data-theme=cute]:has(#debug):not(.fold) .window:not(.full):has(.stories) { right:17.3rem }
 #debug #statsInputs small { display:block; margin:2px 0; font-size:11px }
 #debug .debug-head { position:sticky; top:0; background:#f3f6fa; z-index:3 }
 #debug #tabs { top:52px }
 #debug #feedback { top:99px }
 #debug #filter { top:121px }
+
+/* 底栏打开周日程，日历独立展示学期和记录。 */
+.week-grid,.diary { height:100%; display:grid; gap:1.2rem; padding:1.45rem; background:linear-gradient(125deg,#eef6ff,#f9fbff); font-size:1rem; grid-template-rows:minmax(0,1fr) }
+.week-grid { grid-template-columns:22rem minmax(0,1fr) }
+.diary { grid-template-columns:47% minmax(0,1fr) }
+.choices,.diary>section { background:#ffffffed; border:var(--border); border-radius:1.25rem; padding:1.65rem; box-shadow:0 .3rem 1.4rem #29456b09; overflow:auto; scrollbar-width:thin }
+.week-grid h2,.diary h2 { font-size:1.5rem; text-align:center; margin-bottom:1.4rem }
+.choices h2 { margin-bottom:.45rem }
+.hint,.no-plans { font-size:.9rem; color:#586e8e; text-align:center }
+.choices .hint { margin-bottom:1.65rem }
+.no-plans { font-size:1.12rem; margin-top:7rem }
+.candidate,.receipt { display:grid; grid-template-columns:1fr auto; align-items:center; border-radius:.9rem; border:var(--border); padding:1rem; gap:.4rem; background:var(--panel); margin-bottom:.85rem }
+.candidate { width:100%; text-align:left; background:#f2f7ff }
+.candidate b { font-size:1.17rem }
+.candidate small { font-size:.92rem; color:#275b9e; opacity:1 }
+.candidate span { grid-area:1/2/3; background:#deebff; color:var(--accent); border-radius:50%; width:1.65em; line-height:1.65; text-align:center; font-size:1.18rem }
+.candidate:hover:enabled { border-color:var(--accent) }
+.candidate:hover:enabled span,.week-slot button:hover:enabled { color:white; background:var(--accent) }
+.candidate:disabled { opacity:.8 }
+.execution { text-align:center; padding:2rem 1.2rem 0 }
+.execution h2 { font-size:2.3rem; margin:0 0 4.4rem }
+.plan-slots { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:1rem; margin-bottom:1.4rem }
+.week-slot { aspect-ratio:1; display:grid; grid-template-rows:1fr 1.5fr 1fr; place-items:center; min-width:0; border-radius:1.1rem; border:var(--border); background:white; padding:.65rem .42rem; box-shadow:0 .25rem .8rem #395c8c0c }
+.week-slot:has(span):not(.now,.settled) { border:1.5px dashed #adc6e6; color:#6b83a3; background:#ffffff8c; box-shadow:none }
+.week-slot b { background:#e4efff; color:var(--accent); border-radius:50%; width:1.85rem; line-height:1.85rem }
+.week-slot select { width:100%; min-width:0; font:inherit; font-weight:bold; text-align:center; color:var(--ink); border:0; background:transparent; cursor:pointer }
+.slot-tools { display:flex; gap:.4rem }
+.slot-tools button { font-size:1.12rem; width:1.65rem; line-height:1.65rem; border-radius:.42rem; color:#315a96; background:#edf4fe }
+.slot-tools button:disabled { opacity:.28 }
+.week-slot.now { color:var(--accent); border-color:currentColor }
+.week-slot.settled { background:#e1f6ef }
+.plan-action { margin-top:3.6rem }
+.plan-action .primary { width:19rem; padding:.92em; font-size:1.14rem; border-radius:.85rem }
+.plan-action button:not(.primary),.thread-title button,.chat nav [data-greet] { color:var(--accent); padding:.42em .8em; border-radius:.5em; background:var(--faint) }
+.plan-action .deficit { margin-bottom:.8rem }
+.calendar { display:grid; grid-template-columns:repeat(5,1fr); gap:.86rem }
+.calendar div { display:grid; align-content:center; aspect-ratio:1; text-align:center; gap:.18rem; border:var(--border); border-radius:1rem; background:#f4f8ff }
+.calendar small { color:#2464c8; opacity:1 }
+.calendar .today { background:linear-gradient(145deg,#459aff,#2065da); color:white; box-shadow:0 .35rem .8rem #2065da30 }
+.today small { color:inherit }
+.calendar .past { background:#f8fafc; color:#73849b }
+.semester [data-restart] { float:right; margin-top:1.25rem; color:#586e8e; font-size:.9rem }
+.semester [data-restart]:hover { color:var(--accent) }
+.history { display:flex; flex-direction:column }
+.receipts { overflow:auto; scrollbar-width:thin; padding-right:.4rem }
+.receipts>p { color:#647893; text-align:center; margin-top:7rem; font-size:.94rem }
+.receipts h3 { margin:0 0 .7rem; font-size:1.06rem; color:#34517c }
+.receipt { padding:.8rem .95rem; margin-bottom:.54rem; font-size:.94rem }
+.receipt small { grid-column:1/-1 }
+.receipt span { color:var(--accent); font-size:.92em; text-align:right }
+.receipts section+section { margin-top:1.5rem }
+.week-grid .receipt { grid-template-columns:1fr }
+.week-grid .receipt span { text-align:left }
+.week-grid .receipt small { display:none }
+
+.usage { display:grid; grid-template-columns:1fr 1fr; gap:.6em; margin-top:1.2em; border-top:var(--border); padding-top:1em }
+.usage b { grid-column:1/-1 }
+.usage div { padding:.65em .9em; border-radius:var(--radius); background:var(--faint); font-size:.92em }
+.usage strong { display:block; color:var(--accent); font-size:1.45em; overflow-wrap:anywhere }

@@ -3,18 +3,32 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const url='http://127.0.0.1:17361/index.html';
-(async()=>{
-  const browser=await chromium.launch({channel:'msedge',headless:true});
+async function test(channel) {
+  const chrome=process.env.CHROME_PATH || 'D:/Program Files/Google/Chrome/Application/chrome.exe';
+  const browser=await chromium.launch(channel==='chrome' && fs.existsSync(chrome)?{executablePath:chrome,headless:true}:{channel,headless:true});
   try {
     const p=await browser.newPage({viewport:{width:1440,height:900}});
     const errors=[];
     p.on('pageerror',e=>{errors.push(e.message); console.error(e);});
-    p.setDefaultTimeout(5000);
+    p.setDefaultTimeout(15000);
     const $=s=>p.locator(s),click=s=>$(s).click(),show=s=>$(s).first().waitFor();
-    const app=i=>click('.apps [data-app="'+i+'"]');
+    async function fullscreen() {
+      const screen=await $('#desktop').boundingBox();
+      const bar=await $('footer').boundingBox();
+      assert.equal(bar.y+bar.height,screen.y+screen.height);
+      assert.deepEqual(await $('.window').boundingBox(),{...screen,height:bar.y-screen.y});
+      assert.equal(await $('.advance').innerText(),'返回桌面');
+      assert(await $('.surface').isHidden());
+      assert.equal(await $('header button').count(),1);
+    }
+    async function app(i) {
+      if (await $('.window').isVisible()) await click('.advance');
+      await click('.apps [data-app="'+i+'"]');
+      await fullscreen();
+    }
     const contact=i=>click('[data-contact="'+i+'"]');
     const action=i=>click('[data-action="'+i+'"]');
-    const snap=name=>p.screenshot({path:path.join(process.env.TEMP,name+'.png')});
+    const snap=name=>p.screenshot({animations:'disabled',path:path.join(process.env.TEMP,name+'.png')});
     const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem(slot)).game);
     const confirm=async()=>{await click('dialog .primary');await p.waitForFunction(()=>!dialog.open);};
     const nextWeek=async()=>{
@@ -24,70 +38,189 @@ const url='http://127.0.0.1:17361/index.html';
       await p.waitForFunction(n=>game.week===n,w+1);
     };
     const change=async(s,v)=>{await $(s).fill(String(v));await $(s).press('Tab');};
-    const waitEnd=i=>p.waitForFunction(id=>game.completed.some(e=>e.id===id),i,{timeout:12000});
+    const waitEnd=i=>p.waitForFunction(id=>game.completed.some(e=>e.id===id),i,{timeout:20000});
     const join=async()=>{await app(1);await action(3023);await confirm();await waitEnd(3023);};
-    const third=async yes=>{
-      if (yes) await join();
-      await nextWeek();
+    const ordinary=()=>p.evaluate(()=>localStorage.getItem('qtalk.v3.normal'));
+    const legacy=['qtalk.v1.normal','qtalk.v1.test','qtalk.config','qtalk.presets','qtalk.v2.normal','qtalk.v2.test','qtalk.v2.config','qtalk.v2.presets'];
+    const add=id=>click('[data-add="'+id+'"]');
+    const study=Array(5).fill(3010);
+    const reload=async()=>{
+      const before=await read();
+      await p.reload();
+      assert.deepEqual(await read(),before);
+    };
+    async function plan() {
+      if (await $('.window').isVisible()) await click('.advance');
+      await click('.advance');
+      await fullscreen();
+      assert.equal(await $('h1').textContent(),'周日程');
+    }
+    async function fill(ids=study) {
+      await plan();
+      for(const id of ids) await add(id);
+    }
+    async function execute(blocked=false) {
+      const w=(await read()).week;
+      await click('[data-confirm-plan]');await confirm();
+      if(blocked) return show('[data-retry]');
+      await p.waitForFunction(n=>game.week===n,w+1);
+      await show('.receipts');
+      assert.equal(await $('[data-week="'+w+'"] [data-slot]').count(),5);
+      assert.equal((await read()).week,w+1);
+    }
+    async function greeting(id,choice) {
+      await app(0);
+      await contact(await p.evaluate(id=>eventById(game,id).chat,id));
+      await action(choice);await waitEnd(id);
+      await click('[data-plan-open]');
+    }
+    async function desktop() {
+      assert.match(await $('.wall').evaluate(el=>getComputedStyle(el).backgroundImage),/coast\.png/);
+      await click('.start-button');
+      assert.deepEqual(await $('#launchers button').allTextContents(),await $('.apps button').allTextContents());
+      await p.keyboard.press('Escape');
+      assert(await $('#launchers').isHidden());
+      await click('.start-button');
+      await click('#launchers [data-app="3"]');
+      assert(await $('#launchers').isHidden());
+      assert.equal(await $('h1').textContent(),'日历');
+      assert.equal(await $('.calendar div').count(),17);
+      assert.deepEqual(await $('.calendar small').allTextContents(),['期中','期末','结算']);
+      assert(await $('.receipts').isVisible());
+      assert.equal(await $('.week-grid').count(),0);
+      await snap('semester-'+channel);
+      await fullscreen();
+      const before=await read();
+      await click('.advance');
+      assert(await $('.apps').isVisible());
+      assert.equal(await $('.advance').innerText(),'安排本周日程');
+      assert.deepEqual(await read(),before);
+      await click('.clock');
+      await $('header').dblclick();
+      await fullscreen();
+      for (const key of ['1','2','3','4','5','ArrowLeft','ArrowRight']) {
+        await p.keyboard.down(key);
+        assert.equal(await $('.keyboard .pressed').count(),1);
+        await p.keyboard.up(key);
+        assert.equal(await $('.keyboard .pressed').count(),0);
+        assert.equal(p.url(),url);
+        await fullscreen();
+      }
+      await p.keyboard.press('Escape');
+      assert(await $('.window').isHidden());
+    }
+    async function opening() {
+      await click('.advance');
+      assert.equal(await $('.candidate').count(),0);
+      assert.equal(await $('.no-plans').innerText(),'暂无日程');
+      await snap('weekly-locked-'+channel);
+      await app(0);await contact(await p.evaluate(()=>eventById(game,3002).chat));
+      await show('[data-action="4007"]');
+      await click('[data-plan-open]');
+      assert.equal(await $('.candidate').count(),0);
+      assert.equal((await read()).schedule.ids.length,0);
+      await greeting(3002,4007);
+      assert.equal(await $('[data-add]:enabled').count(),1);
+      await add(3010);await add(3010);
+      await reload();await click('.advance');
+      assert.equal(await $('[data-replace]').count(),2);
+      await click('[data-remove="1"]');
+      for(let i=0;i<4;i++) await add(3010);
+      const before=await read();
+      await snap('weekly-plan-'+channel);
+      await execute();
+      const s=await read();
+      assert.equal(s.stats.学业,45);
+      assert.equal(s.weeks[0].results[4].after.精力,3);
+      assert.deepEqual(s.history,before.history);
+      assert.deepEqual(s.weeks[0].results.map(r=>r.id),study);
+      assert.equal(s.report.repeat.length,1);
+      assert(!s.offered.includes(3039));
+      assert.equal(await $('[data-event="3002"]').count(),1);
+      await reload();
+      console.log(channel,'PASS first-week locks, unlock at END, repeat x5, direct settlement and reload');
+    }
+    async function finishStory(joined) {
+      if(joined) await join();
+      await app(1);
+      for(let i=1;i<=4;i++) {
+        await action(3012);await confirm();await p.waitForFunction(n=>game.stats.精力===n,8-i);
+      }
+      await fill();await execute(true);
+      const blocked=await read();
+      assert.equal(blocked.schedule.results.length,4);
+      assert.match(await $('.deficit').innerText(),/精力还差 1/);
+      await reload();await click('.advance');await click('[data-retry]');
+      assert.deepEqual(await read(),blocked);
+      await click('[data-skip]');await show('.receipts');
       const s=await read();
       assert.equal(s.week,3);
-      assert.equal(s.pending.some(t=>t.id===3020),yes);
-      await p.reload();
-      assert.deepEqual(await read(),s);
-      return s;
-    };
-    const ordinary=()=>p.evaluate(()=>localStorage.getItem('qtalk.v1.normal'));
-    try {
-      await p.goto(url);
-      if (!process.argv.includes('--debug-only')) {
-        assert.equal((await read()).week,1);
-        assert.equal(await $('#debug').count(),0);
-        assert.equal(await $('.apps .shortcut .art').first().getAttribute('data-badge'),'5');
-        await app(0);await show('.line');
-        await contact(2004);await p.reload();await app(0);await contact(2001);
-        await show('[data-action="4001"]');
-        assert.equal(await $('.line').count(),3);
-        await p.reload();await app(0);await action(4001);await show('[data-action="4003"]');
-        await snap('qtalk-first');
-        await action(4003);await waitEnd(3001);
-        assert.deepEqual((await read()).log.map(l=>l.option),[4001,4003]);
-        await app(3);assert.equal(await $('.calendar div').count(),17);
-        await click('[data-restart]');await confirm();await p.waitForFunction(()=>game.log.length===0);
-        await app(0);await action(4002);await action(4006);await waitEnd(3001);
-        assert.deepEqual((await read()).log.map(l=>l.option),[4002,4006]);
-        console.log('PASS opening branches, persisted message playback and replies');
-        await nextWeek();
-        const w2=await read();
-        assert([3008,3009,3010,3012,3013,3014,3023].every(id=>w2.offered.includes(id)));
-        assert.equal(w2.report.repeat.length,1);
-        await app(0);await contact(2004);await action(4018);await waitEnd(3010);
-        await contact(2006);await action(4017);await waitEnd(3009);
-        let s=await read();
-        assert.equal(s.stats.精力,7);
-        assert.equal(s.stats.学业,26);
-        assert.deepEqual(s.log.slice(-2).map(l=>[l.option,l.cost]),[[4018,{精力:1}],[4017,{}]]);
-        await app(1);
-        for(let i=0;i<6;i++){await action(3012);await confirm();await p.waitForFunction(n=>game.stats.精力===n,6-i);}
-        await app(0);await contact(2005);await show('[data-action="4014"]');
-        assert(await $('[data-action="4014"]').isDisabled());
-        assert.match(await $('[data-action="4014"]').innerText(),/还差 1点/);
-        await action(4013);await waitEnd(3008);
-        assert.equal((await read()).stats.精力,0);
-        console.log('PASS weekly invites, charges, rejection, insufficient energy');
-        const a=await third(true);
-        await app(0);await contact(2008);await show('.line');
-        await app(3);await click('[data-restart]');await confirm();await p.waitForFunction(()=>game.week===1);
-        await nextWeek();
-        const b=await third(false);
-        assert.equal(a.seed,b.seed);assert.deepEqual(a.plan,b.plan);
-        console.log('PASS 3023 -> 3020 vs skip, reload, seed',a.seed);
+      assert.equal(s.stats.学业,85);
+      assert.equal(s.completed.filter(e=>e.id===3010&&e.week===2).length,4);
+      assert.equal(s.pending.some(e=>e.id===3020),joined);
+      assert.match(await $('.receipts').innerText(),/已跳过/);
+      assert.match(await $('.receipts').innerText(),joined?/已加入 Bot/:/未加入 Bot/);
+      await reload();
+      console.log(channel,'PASS blocked fifth, retry and skip, joined =',joined);
+    }
+    async function special(week) {
+      await fill();await click('[data-confirm-plan]');
+      const text=await $('dialog p').innerText();
+      assert.match(text,week===8?/期中前夕/:/期末前夕/);
+      if (week===8) assert.match(text,/学期半日程系统提醒/);
+      await click('dialog [value="back"]');
+      await app(0);
+      if(week===8) {await contact(2002);await waitEnd(3006);}
+      await contact(2003);
+      await action(week===8?4055:4058);await waitEnd(week===8?3030:3031);
+      await click('[data-plan-open]');
+      await execute();
+    }
+    async function termRoute() {
+      for(let w=3;w<=15;w++) {
+        const s=await read();
+        assert.equal(s.week,w);
+        assert.equal(s.report.repeat.length,w<=14?1:0);
+        if(w===4 || w===7) {
+          assert.deepEqual(s.report.repeat,[3039]);
+          if(w===7) await fill();
+          const original=(await read()).schedule;
+          await app(0);await contact(2004);
+          const choice=w===4?4018:4020;
+          await show('[data-action="'+choice+'"]');
+          await reload();await app(0);
+          await action(choice);await waitEnd(3039);
+          await p.waitForFunction(n=>game.completed.some(e=>e.week===n&&e.id===3039),w);
+          const after=await read();
+          assert.deepEqual(after.schedule,original);
+          assert.equal(after.stats.心情-s.stats.心情,w===4?0:4);
+          assert.equal(after.stats.精力,w===4?7:8);
+          assert(!after.completed.some(e=>e.week===w&&e.id===3009));
+          await click('[data-plan-open]');
+          if(w===4) await fill();
+          await execute();
+          assert.equal(await $('[data-week="'+w+'"] [data-event="3039"]').count(),1);
+          if(w===7) await snap('weekly-log');
+        } else if(w===8||w===15) await special(w);
+        else {await fill();await execute();}
       }
+      assert.equal((await read()).weeks.length,15);
+      await app(3);assert.equal(await $('[data-confirm-plan]').count(),0);
+      await app(1);await action(3036);await confirm();await waitEnd(3036);
+      assert(!(await read()).offered.includes(3022));
+      await nextWeek();await app(0);await contact(2002);await waitEnd(3007);
+      await click('.close');assert.match(await $('.advance').innerText(),/重新开局/);
+      console.log('PASS normal 1–17, natural invites 4018/4020, exams before planning, no 3021');
+    }
+    const tab=name=>click('[data-tab="'+name+'"]');
+    const jump=async n=>{await change('#jumpWeek',n);await click('#jump');};
+    const force=async id=>{await change('#eventId',id);await click('#force');};
+    const field=k=>'[data-key="'+k+'"] input';
+    const search=q=>$('#filter').fill(q);
+    async function debugRoute() {
       const original=await ordinary();
       await p.goto(url+'?debug=1');
-      await click('[data-tab="tune"]');
-      const search=q=>$('#filter').fill(q);
-      const field=k=>'[data-key="'+k+'"] input';
-      await search('3012');
+      await tab('tune');await search('3012');
       await change(field('3012.cost.精力'),2);
       assert.match(await $('[data-bill="3012"]').innerText(),/精力 −2/);
       await $('#presetName').fill('学习2');await click('#savePreset');
@@ -97,67 +230,96 @@ const url='http://127.0.0.1:17361/index.html';
       await click('#base');await click('#newGame');
       await $('#file').setInputFiles(file);
       await p.waitForFunction(()=>config['3012.cost.精力']===2);
-      await nextWeek();await app(1);
-      assert.match(await $('[data-action="3012"]').innerText(),/精力 −2/);
-      await snap('qtalk-tune');
-      await action(3012);await confirm();await p.waitForFunction(()=>game.stats.精力===6);
-      const charged=await read();assert.deepEqual(charged.log.at(-1).cost,{精力:2});
-      await click('[data-tab="result"]');await show('#result .log');
-      await click('[data-tab="live"]');await click('#restore');
-      assert.equal((await read()).stats.精力,8);
-      await click('[data-tab="tune"]');await search('精力上限');await change(field('cap'),5);
-      assert.equal(await $('.cells i').count(),5);assert.equal(await $('.energy b').innerText(),'5/5');
       await search('即时显示');await $(field('instant')).check();
-      await click('[data-tab="live"]');
-      await click('#redraw');
-      const rerolled=await read();
-      assert.equal(rerolled.report.repeat.length,1);
-      await click('#restore');
-      assert.deepEqual((await read()).report,rerolled.report);
-      await app(0);await contact(2004);await show('[data-action="4018"]');
-      await change('#eventId',3018);await click('#force');
-      await show('[data-action="4033"]');await action(4034);await waitEnd(3018);
-      await show('[data-action="4018"]');
-      await click('[data-tab="tune"]');await search('4018');await change(field('4018.cost.精力'),2);
-      assert.match(await $('[data-action="4018"]').innerText(),/精力 −2/);
-      await action(4018);await waitEnd(3010);
-      assert.equal((await read()).stats.精力,3);
-      assert.equal((await read()).log.at(-1).cost.精力,2);
-      await click('[data-group="事件与选项"]');
-      await click('[data-tab="live"]');
-      await join();await nextWeek();await app(0);await contact(2008);await show('[data-action="4037"]');
-      await snap('qtalk-group');
-      assert.equal(await $('.energy b').innerText(),'5/5');
-      await action(4037);await waitEnd(3020);
-      await click('.minimize');await click('.running');await click('.maximize');await click('.close');
-      await change('#jumpWeek',16);await click('#jump');
-      await change('#eventId',3021);await click('#simulate');await app(1);await action(3036);await confirm();await waitEnd(3036);
+      await search('4024');await change(field('4024.cost.Token'),120);
+      await tab('live');
+      await plan();
+      assert.equal(await $('.candidate').count(),0);
+      await greeting(3002,4007);
+      assert.equal(await $('[data-add]:enabled').count(),1);
+      await greeting(3003,4009);await greeting(3004,4011);
+      await fill([3010,3009,3009,3010,3008]);
+      await snap('weekly-all');
+      await click('[data-up="1"]');await click('[data-down="0"]');
+      await $('[data-replace="4"]').selectOption('3010');
+      await execute();
+      assert.equal((await read()).stats.学业,37);
+      await plan();assert.equal(await $('[data-add]:enabled').count(),3);
+      await change('[data-stat="精力"]',4);
+      await fill();await execute(true);
+      await reload();await click('.advance');
+      await change('[data-stat="精力"]',1);
+      await click('[data-retry]');await show('.receipts');
+      assert.equal((await read()).stats.学业,67);
+      await app(2);assert.equal(await $('[data-usage="term"]').innerText(),'0');
+      for(const week of [3,3,4]) {
+        if(week!==(await read()).week) await jump(week);
+        await force(3015);await action(4024);
+        await p.waitForFunction(()=>!game.pending.some(t=>t.id===3015));
+      }
+      await reload();await app(2);
+      assert.equal(await $('[data-usage="term"]').innerText(),'360');
+      assert.equal(await $('[data-usage="week"]').innerText(),'120');
+      await show('.portrait .pet:enabled canvas');
+      const tankCanvas=await $('.pet canvas').elementHandle();
+      await click('.close');
+      assert(await tankCanvas.evaluate(el=>el.matches('.surface > .pet > canvas')));
+      await app(2);
+      assert(await tankCanvas.evaluate(el=>el.matches('.portrait > .pet > canvas')));
+      await snap('weekly-usage');
+      await app(3);
+      assert.equal(await $('[data-event="3015"]').count(),3);
+      for (const [event,choice] of [[3038,4016],[3019,4035],[3029,4053]]) {
+        await force(event);await action(choice);await waitEnd(event);
+      }
+      assert.equal((await read()).stats.精力,2);
+      assert.equal((await read()).schedule.index,0);
+      await tab('result');await show('#result .log');await tab('live');
+      await click('#restore');assert.equal((await read()).schedule.ids.length,0);
+      await click('#redraw');assert.equal((await read()).report.repeat.length,1);
+      await jump(6);
+      await force(3039);await action(4018);await waitEnd(3039);
+      assert.equal((await read()).schedule.ids.length,0);
+      await fill();
+      const queued=(await read()).schedule;
+      await force(3039);await action(4020);
+      await p.waitForFunction(()=>!game.pending.some(p=>p.id===3039));
+      assert.deepEqual((await read()).schedule,queued);
+      await jump(8);await special(8);
+      await jump(15);await special(15);
+      await change('#eventId',3021);await click('#simulate');
+      await app(1);await action(3036);await confirm();await waitEnd(3036);
       assert((await read()).offered.includes(3022));
-      await change('#eventId',3020);await click('#preview');
-      assert.match(await $('#eventPreview').innerText(),/4037/);
-      await click('#force');await show('[data-action="4037"]');
-      await click('[data-tab="tune"]');await search('4018');
-      assert.equal(await $(field('4018.cost.精力')).inputValue(),'1');
-      await change(field('4018.cost.精力'),0);
-      await click('[data-reset="4018.cost.精力"]');
-      assert.equal(await $(field('4018.cost.精力')).inputValue(),'1');
-      await click('#loadPreset');
-      assert.equal(await p.evaluate(()=>config.cap),8);
-      await search('学习');await $('#filter').press('ArrowLeft');await $('#filter').press('5');
-      assert.equal(await $('html').getAttribute('data-theme'),'cute');
-      await click('#collapse');await p.keyboard.press('5');await p.waitForFunction(()=>document.documentElement.dataset.theme==='abyss');
-      await p.keyboard.press('ArrowLeft');await p.waitForFunction(()=>document.documentElement.dataset.theme==='pixel');
+      await nextWeek();await app(0);await contact(2002);await waitEnd(3007);
+      await fullscreen();await click('.close');
+      await click('#collapse');
       assert.equal(await ordinary(),original);
-      console.log('PASS debug import/export, energy, group chat, same-week unlock, themes and isolated saves');
-      await p.goto(url.replace('index.html','compare.html'));
-      assert.equal(p.frames().length,6);
-      assert.equal(await ordinary(),original);
+      console.log('PASS debug costs, retry, Token usage, 3021, jump/restore and isolated saves');
+    }
+    try {
+      await p.goto(url);
+      await p.evaluate(keys=>keys.forEach(k=>localStorage.setItem(k,'legacy')),legacy);
+      await p.reload();
+      await desktop();
+      if (!process.argv.includes('--debug-only')) {
+        assert.equal(await $('#debug,.wallet').count(),0);
+        assert.equal((await read()).week,1);
+        await opening();await finishStory(channel==='chrome');
+        if(channel==='msedge') await termRoute();
+      }
+      if(channel==='msedge') await debugRoute();
+      assert(await p.evaluate(keys=>keys.every(k=>localStorage.getItem(k)==='legacy'),legacy));
       assert.deepEqual(errors,[]);
-      console.log('PASS compare and no browser errors',browser.version());
+      console.log('PASS desktop, start menu, keyboard, legacy keys, no browser errors',channel,browser.version());
     } catch(err) {
-      await snap('qtalk-failure');
+      await snap('qtalk-failure-'+channel);
       console.error(p.url(),(await $('body').innerText()).slice(0,800));
       throw err;
     }
   } finally { await browser.close(); }
-})().catch(e=>{console.error(e);process.exitCode=1;});
+}
+async function main(){
+  await test('msedge');
+  if(!process.argv.includes('--debug-only')) await test('chrome');
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

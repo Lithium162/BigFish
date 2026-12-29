@@ -13,9 +13,10 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parent
 LOCAL_PLAN = ROOT / "策划目录.txt"
 PLAN = Path(LOCAL_PLAN.read_text(encoding="utf-8-sig").strip()) if LOCAL_PLAN.exists() else ROOT / "策划"
-BOOK = PLAN / "事件表.xlsx"
+BOOK = PLAN / "事件表（周日程版）.xlsx"
 OUTPUT = ROOT / "data.js"
-STATS = "精力 资金 Token 心情 学业 技术 亲密度 策略值 自主性".split()
+COSTS = ["精力", "Token"]
+STATS = "精力 心情 学业 技术 亲密度 智慧值".split()
 
 
 def read_tables(path):
@@ -40,7 +41,7 @@ def read_tables(path):
                 for e in xml("xl/_rels/workbook.xml.rels")}
         for sheet in xml("xl/workbook.xml").find("{*}sheets"):
             name = sheet.get("name")
-            if name not in ("人物表", "会话表", "事件表", "对话表", "选项表"):
+            if name not in ("人物表", "会话表", "事件表", "日程表", "对话表", "选项表"):
                 continue
             rid = next(v for k, v in sheet.items() if k.endswith("}id"))
             rows = tables[name] = []
@@ -99,11 +100,11 @@ def compile_data(tables):
                 check(m, f"{key}格式错误 {part}")
                 values[m[1]] = int(m[2])
         for k, v in values.items():
-            check(k in names and type(v) is int and (key != "消耗" or v >= 0), f"{key}无效 {k}={v}")
+            check(k in names and type(v) is int and (key == "获得效果" or v >= 0), f"{key}无效 {k}={v}")
         return values
 
     people, chats, events, nodes, choices = {}, {}, {}, {}, {}
-    for name in ("人物表", "会话表", "事件表", "对话表", "选项表"):
+    for name in ("人物表", "会话表", "事件表", "日程表", "对话表", "选项表"):
         if name not in tables:
             raise ValueError(f"找不到工作表 {name}")
     if not tables["事件表"]:
@@ -114,6 +115,7 @@ def compile_data(tables):
             people[i] = dict(name=required("人物名称"), role=row["人物类别"])
         for loc, row in tables["会话表"]:
             i = unique("会话ID", chats)
+            check(row["类型"] in ("私聊", "群聊"), f"会话 {i} 类型无效")
             chats[i] = dict(name=required("会话昵称"), kind=row["类型"], members=row["成员ID"])
         for loc, row in tables["对话表"]:
             i = number("节点ID")
@@ -131,32 +133,57 @@ def compile_data(tables):
             to = required("跳转节点").strip()
             check(to == "END" or (to.isdigit() and int(to) in nodes), f"跳转节点 {to} 不存在")
             choices[i] = dict(id=i, loc=loc, node=node, text=required("回复内容"), to=to,
-                              condition=condition("选择条件"), cost=amounts("消耗", STATS[:3]), gain=amounts("获得效果", STATS))
+                              condition=condition("选择条件"), cost=amounts("消耗", COSTS), gain=amounts("获得效果", STATS))
+        schedules = {}
+        for loc, row in tables["日程表"]:
+            i = unique("事件ID", schedules)
+            loc += f" · 事件 {i}"
+            category = required("日程分类")
+            check(category in ("固定日程", "随机日程", "随机附加事件"), f"非法日程分类 {category}")
+            schedules[i] = dict(loc=loc, name=required("日程名称"), category=category,
+                                unlock=number("解锁事件ID", 1), cost=amounts("基础消耗", COSTS),
+                                gain=amounts("获得效果", STATS))
         for loc, row in tables["事件表"]:
             i = unique("事件ID", events)
-            browser = required("类型") == "浏览器事件"
+            loc += f" · 事件 {i}"
+            kind = required("类型")
+            check(kind in ("Qtalk事件", "日程事件", "浏览器事件"), f"未知类型 {kind}")
+            schedule = schedules.get(i)
+            if kind == "日程事件":
+                check(schedule, f"日程表缺少事件 {i}")
+            elif schedule:
+                check(False, f"{schedule['loc']} 关联的类型应为日程事件")
             chat = start = None
-            if not browser:
+            linked = row["会话ID"] not in ("", "无") or bool(row["起始节点"])
+            if schedule and schedule["category"] == "固定日程":
+                check(not linked, "固定日程不能关联会话或起始节点，邀请请单列 Qtalk事件")
+            if kind == "Qtalk事件" or (schedule and linked):
                 chat, start = number("会话ID"), number("起始节点")
-                check(chat in chats, f"会话 {chat} 不存在")
-                check(start in nodes, f"起始节点 {start} 不存在")
-                check(row["类型"] == chats[chat]["kind"] + "会话", "会话类型不一致")
+                check(chat in chats, f"会话表不存在会话 {chat}")
+                check(start in nodes, f"对话表不存在起始节点 {start}")
+            # 事件表的日程名称、子类型和日程前置是展示公式，始终按源表关联。
+            subtype = schedule["category"] if schedule else (chats[chat]["kind"] if chat else row["子类型"])
             lo, hi = number("起始周", 1), number("结束周", 1)
             check(hi >= lo, "结束周早于起始周")
             check(row["触发方式"] in ("主动", "随机", "固定"), "触发方式无效")
             check(row["可重复"] in ("是", "否"), "可重复需填写是或否")
             weight = float(row["权重"]) if row["权重"] else None
             check(weight is None or 0 <= weight < float("inf"), "权重无效")
-            pre = row["前置事件"].strip()
-            events[i] = dict(id=i, loc=loc, name=required("事件名称"), chat=chat, start=start,
+            pre = str(schedule["unlock"]) if schedule else row["前置事件"].strip()
+            events[i] = dict(id=i, loc=loc, name=schedule["name"] if schedule else required("事件名称"), chat=chat, start=start,
+                             type=kind, subtype=subtype, schedule=schedule,
                              lo=lo, hi=hi, trigger=row["触发方式"], repeat=row["可重复"] == "是",
                              weight=weight, pre="" if pre == "无" else pre, condition=condition("前置条件"),
-                             cost=amounts("消耗", STATS[:3]), gain=amounts("获得效果", STATS))
+                             cost=amounts("消耗", COSTS), gain=amounts("获得效果", STATS))
     except (KeyError, ValueError) as error:
         if isinstance(error, ValueError) and str(error).startswith(loc):
             raise
         raise ValueError(f"{loc} · 请核对工作表、列名或数值 {error}") from error
 
+    for i, schedule in schedules.items():
+        check(i in events, f"事件表不存在日程事件 {i}", schedule["loc"])
+        target = schedule["unlock"]
+        check(target in events and target != i, f"事件表解锁 ID {target} 无效", schedule["loc"])
     for event in events.values():
         for part in re.split(r"[,，和&、]+", event["pre"]) if event["pre"] else []:
             check(part.strip().isdigit() and int(part) in events, f"无效前置事件 {part}", event["loc"])
@@ -183,11 +210,14 @@ def compile_data(tables):
 
 
 def export(path=BOOK, output=OUTPUT):
-    data = compile_data(read_tables(path))
+    publish(compile_data(read_tables(path)), output)
+
+
+def publish(data, output):
     temp = output.with_suffix(".tmp")
     temp.write_text("const book = " + json.dumps(data, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8")
     temp.replace(output)
-    print(f"已导入 {len(data['events'])} 个事件、{sum(map(len, data['nodes'].values()))} 条消息、{len(data['choices'])} 个选项。")
+    print(f"已导入 {len(data['events'])} 个事件、{sum(bool(e['schedule']) for e in data['events'])} 条日程、{sum(map(len, data['nodes'].values()))} 条消息、{len(data['choices'])} 个选项。")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -198,6 +228,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
+    request_queue_size = 128
     allow_reuse_address = False
 
 
@@ -224,8 +255,10 @@ if __name__ == "__main__":
             check_service()
             server = None
         print(f"普通入口 {url}\n调试入口 {url}?debug=1")
+        entry = url + ("?debug=1" if "--debug" in sys.argv else "")
+        print(f"启动入口 {entry}", flush=True)
         if "--no-open" not in sys.argv:
-            webbrowser.open(url + ("?debug=1" if "--debug" in sys.argv else ""))
+            webbrowser.open(entry)
         if server:
             print("关闭此窗口停止服务。")
             server.serve_forever()

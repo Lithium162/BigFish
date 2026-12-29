@@ -1,20 +1,22 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="cute">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>大肥鱼 · 学期桌面</title>
+  <title>晴空云朵 · 大肥鱼的学期桌面</title>
+  <link rel="preload" href="assets/fonts/MiraiRoundSC-Regular.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="desktop.css">
-  <link rel="stylesheet" href="cloud.css">
   <link rel="stylesheet" href="laptop.css">
   <script defer src="icons.js"></script>
   <link rel="stylesheet" href="game.css">
   <script defer src="data.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="engine.js"></script>
+  <script defer src="calendar.js"></script>
   <script defer src="desktop.js"></script>
   <script defer src="debug.js"></script>
   <script defer src="keyboard.js"></script>
+  <script type="module" src="pet.js"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -29,38 +31,32 @@
     <main id="desktop">
       <section class="surface" aria-label="电脑桌面">
         <div class="wall" aria-hidden="true"></div>
-        <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <button class="pet" type="button" aria-label="和小肥鱼互动" disabled><canvas></canvas></button>
         <nav class="apps" aria-label="桌面应用"></nav>
-        <button class="pet" aria-label="和大肥鱼打招呼"><span role="status"></span></button>
-        <div class="notice" role="status" hidden></div><section class="stats" aria-label="我的属性"></section>
-        <section class="window" hidden>
-          <header>
-            <h1></h1>
-            <button class="system minimize" data-icon="minus" aria-label="最小化"></button>
-            <button class="system maximize" data-icon="max" aria-label="最大化"></button>
-            <button class="close" data-icon="close" aria-label="关闭窗口"></button>
-          </header>
-          <div class="content"></div>
-        </section>
-        <nav class="switch" aria-label="桌面风格">
-          <button aria-label="上一版" title="上一版 (←)" data-icon="left"></button>
-          <button class="current" title="选择风格 (1–5)" aria-expanded="false" aria-controls="themes"></button>
-          <button aria-label="下一版" title="下一版 (→)" data-icon="right"></button>
-          <div id="themes" hidden></div>
-        </nav>
+        <section class="stats" aria-label="我的属性"></section>
       </section>
       <footer>
+        <nav class="start" aria-label="开始菜单">
+          <button class="start-button" data-icon="start" title="开始" aria-label="开始" aria-expanded="false" aria-controls="launchers"></button>
+          <div id="launchers" hidden></div>
+        </nav>
         <div class="place"><i data-icon="pin"></i>宿舍</div>
         <div class="week"><i data-icon="date"></i>第 <b id="week"></b> 周</div>
-        <button class="system running" hidden></button>
         <button class="advance"></button>
         <div class="energy"><i data-icon="bolt"></i><span>精力</span><div class="cells"></div><b></b></div>
-        <div class="wallet"><i data-icon="wallet"></i><span>电子钱包</span><b></b></div>
         <div class="system tray">
           <i data-icon="wifi" aria-hidden="true"></i><i data-icon="volume" aria-hidden="true"></i>
           <button class="clock" data-app="3" title="打开日历"></button>
         </div>
       </footer>
+      <section class="window" hidden>
+        <header>
+          <h1></h1>
+          <button class="close" data-icon="close" aria-label="关闭窗口"></button>
+        </header>
+        <div class="content"></div>
+      </section>
+      <div class="notice" role="status" hidden></div>
     </main>
     <div class="base" aria-hidden="true">
       <div class="deck">
@@ -74,4 +70,3 @@
   </dialog>
 </body>
 </html>
-

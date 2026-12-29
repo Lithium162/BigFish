@@ -1,20 +1,20 @@
 // 单一参数表。空格取试玩值，表格提供的 0 与调优方案里的 0 均有效。
-const term = {weeks:17, labels:{1:'返校',8:'期中检测',15:'期末答辩',16:'变故',17:'学期结算'}};
-const resources = ['精力','资金','Token'];
-const attributes = ['心情','学业','技术','亲密度','策略值','自主性'];
+const term = {weeks:17, labels:{8:'期中',15:'期末',17:'结算'}};
+const resources = ['精力'];
+const attributes = ['心情','学业','技术','亲密度','智慧值'];
 const keys = [...resources,...attributes];
-const unit = k => ({资金:'元',Token:'枚'}[k] ?? '点');
-const initialValues = {精力:8,资金:1280,Token:92,心情:60,学业:20,技术:20,亲密度:0,策略值:25,自主性:12};
+const unit = () => '点';
+const initialValues = {精力:8,心情:60,学业:20,技术:20,亲密度:0,智慧值:25};
 const trial = {
-  3012:[1,0,{学业:5}], 3013:[1,0,{心情:5}], 3014:[1,0,{技术:5}],
-  4013:[1,0,{技术:4,心情:1}], 4014:[2,0,{技术:9}],
-  4016:[2,30,{心情:12}], 4018:[1,0,{学业:6}], 4019:[2,0,{学业:9}],
-  4021:[2,0,{心情:10}], 4022:[1,0,{心情:4}],
-  4024:[1,0,{策略值:3}], 4025:[1,0,{亲密度:3}],
-  4027:[2,0,{技术:4,自主性:4}], 4028:[1,0,{技术:2,策略值:2}],
-  4030:[3,0,{技术:12}], 4031:[3,0,{技术:14,心情:-2}],
-  4033:[2,0,{心情:6,学业:3}], 4035:[2,60,{心情:15}], 4036:[1,0,{心情:4}],
-  4053:[1,35,{心情:8}]
+  3012:[1,{学业:5}], 3013:[1,{心情:5}], 3014:[1,{技术:5}],
+  4013:[1,{技术:4,心情:1}], 4014:[2,{技术:9}],
+  4016:[2,{心情:12}], 4018:[1,{学业:6}], 4019:[2,{学业:9}],
+  4021:[2,{心情:10}], 4022:[1,{心情:4}],
+  4024:[1,{智慧值:3}], 4025:[1,{亲密度:3}],
+  4027:[2,{技术:4,智慧值:4}], 4028:[1,{技术:2,智慧值:2}],
+  4030:[3,{技术:12}], 4031:[3,{技术:14,心情:-2}],
+  4033:[2,{心情:6,学业:3}], 4035:[2,{心情:15}], 4036:[1,{心情:4}],
+  4053:[1,{心情:8}]
 };
 const fields = {};
 const launchGroup = '开局与每周恢复', planGroup = '日程与抽取', actionGroup = '事件与选项', displayGroup = '对话与表现';
@@ -36,14 +36,16 @@ const weekRange = {min:1,max:term.weeks,source:'系统设计'};
 field(planGroup,'first','随机起始周',2,'周','下局',weekRange);
 field(planGroup,'last','随机结束周',14,'周','下局',weekRange);
 field(planGroup,'count','可重复抽取数',1,'个/周','下局',{source:'系统设计'});
-const eventTitle = e => e.id+' '+e.name;
+field(planGroup,'moodBase','日程标准心情',60,'点','下一格');
+field(planGroup,'moodRate','心情每点影响学业、技术',1,'%','下一格',{step:'any'});
+const eventTitle = e => e.id+' '+(e.schedule?.name ?? e.name);
 for (const e of book.events) {
   const item = eventTitle(e);
   for (const [prop,label,unit,opts] of [
     ['lo','起始周','周',weekRange],['hi','结束周','周',weekRange],
     ['repeat','可重复','开关'],['trigger','触发方式','方式',{list:['固定','随机','主动']}],
     ['weight','权重','份',{step:'any'}],['pre','前置事件','ID'],['condition','前置条件','表达式']
-  ]) field(planGroup,e.id+'.'+prop,label,e[prop] ?? 1,unit,'下局',{...opts,item,source:e[prop]==null?'试玩':e.loc});
+  ]) field(planGroup,e.id+'.'+prop,label,e[prop] ?? 1,unit,'下局',{...opts,item,source:e[prop]==null?'试玩':prop==='pre' && e.schedule?e.schedule.loc:e.loc});
 }
 // 按跳转关系建立索引，允许用事件名查找多层回复。
 const owner = new Map();
@@ -54,15 +56,17 @@ function indexNode(id,e) {
   for (const o of book.choices) if (o.node===+id) indexNode(o.to,e);
 }
 for (const e of book.events) if (e.start) indexNode(e.start,e);
-for (const a of [...book.events.filter(e=>!e.chat),...book.choices]) {
+for (const a of [...book.events.filter(e=>!e.chat || e.schedule),...book.choices]) {
   const item = a.name ? eventTitle(a) : a.id+' '+a.text+' · '+(owner.has(a.node)?eventTitle(owner.get(a.node)):'节点 '+a.node);
-  const [energy,money,gain] = trial[a.id] ?? [0,0,{}];
+  const baseAction=a.schedule ?? a;
+  const [energy,gain] = trial[a.id] ?? [0,{}];
   function actionField(prop,label,base,v,unit,min=0) {
-    field(actionGroup,a.id+'.'+prop,label,v ?? base,unit,'下次执行',{item,min,source:v==null?'试玩':a.loc});
+    field(actionGroup,a.id+'.'+prop,label,v ?? base,unit,'下次执行',{item,min,source:v==null?'试玩':baseAction.loc});
   }
-  actionField('require','选择条件','',a.chat===null?null:a.condition,'表达式');
-  for (const k of resources) actionField('cost.'+k,k+'消耗',({精力:energy,资金:money})[k] ?? 0,a.cost[k],unit(k));
-  for (const k of keys) actionField('gain.'+k,k+'变化',gain[k] ?? 0,a.gain[k],unit(k),-1000000);
+  actionField('require',a.schedule?'日程基础条件':'选择条件','',a.name?null:a.condition,'表达式');
+  actionField('cost.精力','精力消耗',energy,baseAction.cost.精力,'点');
+  actionField('cost.Token','Token 用量',0,baseAction.cost.Token,'个');
+  for (const k of keys) actionField('gain.'+k,k+'变化',gain[k] ?? 0,baseAction.gain[k],unit(k),-1000000);
 }
 field(displayGroup,'speed','播放倍率',1,'倍','下一条',{step:'any',min:0.05});
 field(displayGroup,'instant','即时显示',false,'开关','下一条');
