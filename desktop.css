@@ -28,7 +28,7 @@ svg,i[data-icon] { width:1.3em; height:1.3em; display:block; flex:none }
 #desktop { background:var(--panel); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:1fr var(--bar); overflow:hidden }
 .surface { position:relative; isolation:isolate; min-height:0 }
 .wall { position:absolute; inset:0; pointer-events:none; z-index:-1; background:var(--wall) 50% bottom/cover no-repeat }
-.pet { position:absolute; right:.3rem; bottom:0; width:17rem; height:21rem; border-radius:38% }
+.pet { position:absolute; right:16.7rem; bottom:0; width:17rem; height:21rem; border-radius:38% }
 .pet::before { content:""; position:absolute; bottom:.93rem; left:29%; width:42%; height:.95rem; background:radial-gradient(ellipse,#18366659,transparent 70%) }
 .pet canvas { position:relative; display:block; width:100%; height:100%; pointer-events:none }
 .pet:disabled { visibility:hidden }
@@ -49,15 +49,19 @@ svg,i[data-icon] { width:1.3em; height:1.3em; display:block; flex:none }
   background:var(--glass); backdrop-filter:blur(26px) saturate(135%); box-shadow:var(--shadow)
 }
 @keyframes rise { from { margin-bottom:-.5rem; opacity:0 } }
-.stats { position:absolute; display:grid; top:4%; right:1.65rem; padding:1rem 1.2rem; gap:.83rem; font-size:.8rem; border-radius:.92rem }
-.stat,.fish-stat { display:flex; align-items:center; gap:.65em; --tone:var(--accent) }
-.stat { gap:.65rem; font-weight:500 }
-.stat b { text-align:right; font-weight:600; font-size:1.09em }
-.stat svg { color:var(--tone); stroke-width:2.2; width:1rem; height:1rem }
+.stats {
+  position:absolute; bottom:calc(var(--bar) + 1.25rem); right:1.15rem; z-index:3; width:14.9rem;
+  padding:1.15rem; display:grid; gap:.92rem; font-size:.92rem; border-radius:1.1rem
+}
+.stat { display:grid; grid-template-columns:1.45rem 1fr auto; align-items:center; gap:.32rem; font-weight:500 }
+.stat b { text-align:right; font-size:1.07em; font-weight:600; color:var(--tone) }
+.stat svg { color:var(--tone); stroke-width:2.1; width:1.16rem; height:1.16rem }
 .stat:nth-child(1) { --tone:#337fee }
-.stat:nth-child(2) { --tone:#1aa494 }
-.stat:nth-child(3) { --tone:#fa7882 }
-.stat .track { width:5.25rem; height:.29rem; background:#334c7b1c }
+.stat:nth-child(2) { --tone:#129783 }
+.stat:nth-child(3) { --tone:#e75778 }
+.stat:nth-child(4) { --tone:#8761d9 }
+.stat:nth-child(5) { --tone:#cd8115 }
+.stat .track { grid-column:1/-1; grid-row:2; width:100%; height:.36rem; background:#334c7b1c }
 .track { background:var(--line); height:.39rem; width:5.7rem; border-radius:var(--radius); overflow:hidden }
 .track i { display:block; height:100%; background:var(--tone); border-radius:inherit }
 
@@ -125,6 +129,8 @@ header button:hover { background:var(--faint) }
 header .close:hover { color:white; background:#da4047 }
 header .close svg { width:1.15rem; height:1.15rem }
 .content { min-height:0; overflow:auto; font-size:.91rem }
+.content:has(>.chat,>.stories,>.tank) { margin-right:17.2rem; border-right:var(--border); background:white }
+.window { background:linear-gradient(140deg,#fafdff 65%,#dcecff) }
 .chat,.tank { display:grid; height:100% }
 .chat nav { background:#eff5fc; border-right:var(--border) }
 .chat nav button { width:100%; text-align:left; border-radius:var(--radius) }
@@ -149,8 +155,6 @@ small { font-size:.83em; opacity:.84 }
 .portrait .pet::before { bottom:4.4%; height:4.5% }
 .tank article { align-self:center }
 .tank p { margin:.4rem 0 1.4rem }
-.fish-stat { font-size:1rem; margin:.65em 0 }
-.fish-stat .track { margin-left:auto; width:50% }
 .tank article button { margin-top:1em }
 dialog { background:#fbfdff; padding:1.8rem; width:25rem }
 dialog::backdrop { background:transparent }

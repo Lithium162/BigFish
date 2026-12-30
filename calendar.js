@@ -7,8 +7,7 @@ function activityDelta(r) {
   return [deltaText(r),r.tokens?'Token 用量 '+r.tokens:''].filter(Boolean).join(' · ');
 }
 function slotReceipt(r) {
-  const replies=r.options.map(id=>book.choices.find(o=>o.id===id).text);
-  const detail=r.reason?'已跳过 · '+r.reason:replies.join(' / ');
+  const detail=r.reason?'已跳过 · '+r.reason:r.extra? r.extra.name+' · '+helpText(r):'';
   return `<div class="receipt" data-slot="${r.position}"><b>${r.position}　${esc(eventById(game,r.id).name)}</b>
     <span>${esc(activityDelta(r))}</span>${detail?'<small>'+esc(detail)+'</small>':''}</div>`;
 }
@@ -37,7 +36,7 @@ function planner() {
   const pool=available(game);
   const canStart=w.ids.length===slotCount && canPlan(game,w.ids);
   const cards=pool.map(e=>{
-    const bill=quoteAction(game,config,e.id,moodMultiplier(game,config));
+    const bill=quoteSchedule(game,config,e.id);
     return `<button class="candidate" data-add="${e.id}" ${canPlan(game,[...w.ids,e.id])?'':'disabled'}>
       <b>${esc(e.schedule.name)}</b><small>${esc(bill.summary || '无数值变化')}</small><span>＋</span></button>`;
   }).join('');
@@ -53,8 +52,7 @@ function planner() {
       `<span>${name}</span><small>${active?(w.phase==='blocked'?'受阻':'进行中'):result?(result.reason?'已跳过':'已完成'):''}</small>`}</div>`;
   }).join('');
   const status=editing ? `<button class="primary" data-confirm-plan ${canStart?'':'disabled'}>确认执行　${w.ids.length} / ${slotCount}</button>` :
-    w.phase==='blocked'?`<p class="deficit">${esc(w.error)}</p><button data-retry>重试</button> <button data-skip>跳过此格</button>` :
-      `<button class="primary" data-continue>回到第 ${w.index+1} 格 · ${slotChat(game)?.waiting?'待回复':'继续对话'}</button>`;
+    `<p class="deficit">${esc(w.error)}</p><button data-retry>重试</button> <button data-skip>跳过此格</button>`;
   return `<div class="week-grid">
     <section class="choices"><h2>${editing?'可选日程':'本周进度'}</h2>
       ${editing?`<p class="hint">通过进行其它事件以解锁更多日程。</p>${cards || '<p class="no-plans">暂无日程</p>'}`:
@@ -79,12 +77,16 @@ function calendarPage() {
   </div>`;
 }
 function continuePlan() {
-  const p=slotChat(game);
-  if (p) game.contact=p.chat;
-  openApp(p?0:planApp);
+  openApp(planApp);
 }
 function calendarClick(d) {
   const w=game.schedule;
+  if ('finishWeek' in d && w.phase==='complete') {
+    opening=closeSchedule(game,config);
+    openApp(3);
+    notice('进入第 '+game.week+' 周 · 上周已结算');
+    return;
+  }
   if ('add' in d) editSchedule(game,w.ids.length,+d.add);
   else if ('remove' in d) editSchedule(game,+d.remove,null);
   else if ('up' in d) reorder(game,+d.up,+d.up-1);
@@ -100,10 +102,10 @@ function calendarClick(d) {
       messages.length?'待处理消息：'+names(messages)+'。':'',
       pages.length?'浏览器：'+names(pages)+'。':''
     ].filter(Boolean).join('\n') || '本周其他活动已处理。';
-    return ask('执行这 5 项日程？',note+'\n确认后顺序锁定。第 5 格结束后自动进入下一周。','确认执行',()=>{
+    return ask('执行这 5 项日程？',note+'\n确认后顺序锁定。第 5 格结束后，点击「完成本周结算」进入下一周。','确认执行',()=>{
       if (confirmSchedule(game,config)) continuePlan();
     });
-  } else if ('continue' in d) return continuePlan();
+  } else if ('skipShow' in d) return finishPerformance(w.active,true);
   else if ('skip' in d) skipBlocked(game,config);
   else if ('retry' in d) {
     runSchedule(game,config);
@@ -113,4 +115,86 @@ function calendarClick(d) {
 }
 function doneThisWeek(id) {
   return game.completed.some(r=>r.week===game.week && r.id===id);
+}
+
+function showingSlot() {
+  return ['playing','receipt'].includes(game.schedule.phase);
+}
+function helpText(r) {
+  const parts=attributes.filter(k=>r.help[k]>0).map(k=>k+' +'+r.help[k]);
+  return '肥鱼帮助 '+(parts.join('、') || '+0');
+}
+const stageArt={
+  3010:['study','整理课件，记下这次的重点。'],
+  3008:['research','运行示例，逐行排查报错。'],
+  3009:['game','打开游戏，放松一会儿。'],
+  3015:['tuning','调整参数，看看回复有什么变化。'],
+  3016:['plugin','测试新功能，打包插件。']
+};
+// 学习时用课件插画替代模型内置的照片气泡。
+const slideBubble=`<svg class="slide-bubble" viewBox="0 0 160 115" aria-hidden="true">
+  <path d="M30 5H126Q151 5 151 30V67Q151 92 126 92H119L128 109Q107 106 92 92H30Q5 92 5 67V30Q5 5 30 5Z" fill="white" stroke="#80b1ff" stroke-width="3"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <rect x="38" y="19" width="80" height="53" rx="6" fill="#ecf6ff" stroke="#2e71ce" stroke-width="4"/>
+    <path d="M40 32H116" stroke="#2e71ce" stroke-width="4"/>
+    <path d="M50 61V52M60 61V46M70 61V40" stroke="#29bca2" stroke-width="6"/>
+    <path d="M84 44H106M84 53H100M84 62H94M78 73V81M65 81H91" stroke="#2e71ce" stroke-width="4"/>
+    <path d="M123 29l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#ffca47"/>
+  </g></svg>`;
+function performancePage() {
+  const w=game.schedule, complete=w.phase==='complete';
+  const order=w.ids.map((id,i)=>`<li class="${i<w.results.length?'finished':i===w.index?'current':''}">
+    <b>${i<w.results.length?'✓':i+1}</b>${esc(eventById(game,id).schedule.name)}</li>`).join('');
+  return `<div class="performance ${w.phase}">
+    <div class="run-order"><strong>第 ${game.week} 周　${Math.min(w.index+1,slotCount)} / ${slotCount}</strong><ol>${order}</ol></div>
+    ${complete?`<section class="week-report"><h2>本周日程明细</h2>${w.results.map(slotReceipt).join('')}</section>`:slotScene(w.active,w.phase==='receipt')}
+    <div class="run-actions">
+      <button data-skip-show ${w.phase==='playing'?'':'disabled'}>跳过 ${icon('next')}</button>
+      <button class="primary" data-finish-week ${complete?'':'disabled'}>完成本周结算</button>
+    </div>
+  </div>`;
+}
+function slotScene(r,paid) {
+  const [asset,caption]=stageArt[r.id];
+  const name=esc(eventById(game,r.id).schedule.name);
+  const changes=keys.filter(k=>r.changes[k] || r.gainTargets.includes(k) || r.extra && k==='亲密度').map(k=>{
+    const n=r.after[k]-r.before[k];
+    return `<span class="${n<0?'spent':'earned'}">${k} <b>${n>=0?'+':''}${n}</b>${r.extra && r.gainTargets.includes(k)?`<small>其中肥鱼帮助 +${r.help[k]}</small>`:''}</span>`;
+  }).join('');
+  return `<section class="run-scene ${paid?'paid':''}">
+    <div class="illustration"><img src="assets/${asset}.gif" alt="${name}"><h2>${name}</h2></div>
+    <div class="run-story">
+      <div class="show-pet" inert>${!paid && r.extra?.expression==='bubble_slide'?slideBubble:''}</div>
+      <div class="narration"><p>${esc(r.extra?.scene ?? caption)}</p>
+      ${r.extra?`<div class="fish-line"><b>肥鱼</b>${esc(r.extra.line)}</div>`:''}</div>
+    </div>
+    <div class="payout" aria-live="polite"><strong>${paid?'本格收益':'进行中'}</strong>
+      <div>${paid?changes || '无数值变化':'<div class="run-meter"></div>'}</div>
+    </div>
+  </section>`;
+}
+function playPerformance(skipped=false) {
+  const w=game.schedule, r=w.active;
+  if (w.phase==='receipt') {
+    $('.performance').classList.add('speaking');
+    playTimer=setTimeout(()=>{
+      runSchedule(game,config,r);
+      updateView();
+    },config.instant?40:skipped?850:1850);
+    return;
+  }
+  const intro=config.instant?0:900;
+  const duration=config.instant?50:r.extra?Math.max(2800,r.extra.line.length*160):1400;
+  $('.performance').style.setProperty('--run-time',(intro+duration)+'ms');
+  playTimer=setTimeout(()=>{
+    $('.performance').classList.add('speaking');
+    if (r.extra && r.extra.expression!=='bubble_slide') window.setPetExpression?.(r.extra.expression);
+    playTimer=setTimeout(()=>finishPerformance(r,false),duration);
+  },intro);
+}
+function finishPerformance(r,skipped) {
+  if (game.schedule.phase!=='playing' || game.schedule.active!==r) return;
+  clearTimeout(playTimer);
+  finishSlot(game,config,r);
+  updateView(skipped);
 }

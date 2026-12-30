@@ -101,7 +101,7 @@ html:has(#debug):not(.fold) .content { font-size:1.06rem }
 .candidate:hover:enabled span,.week-slot button:hover:enabled { color:white; background:var(--accent) }
 .candidate:disabled { opacity:.8 }
 .execution { text-align:center; padding:2rem 1.2rem 0 }
-.execution h2 { font-size:2.3rem; margin:0 0 4.4rem }
+.execution h2 { font-size:2rem; margin:0 0 1.6rem }
 .plan-slots { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:1rem; margin-bottom:1.4rem }
 .week-slot { aspect-ratio:1; display:grid; grid-template-rows:1fr 1.5fr 1fr; place-items:center; min-width:0; border-radius:1.1rem; border:var(--border); background:white; padding:.65rem .42rem; box-shadow:0 .25rem .8rem #395c8c0c }
 .week-slot:has(span):not(.now,.settled) { border:1.5px dashed #adc6e6; color:#6b83a3; background:#ffffff8c; box-shadow:none }
@@ -112,7 +112,8 @@ html:has(#debug):not(.fold) .content { font-size:1.06rem }
 .slot-tools button:disabled { opacity:.28 }
 .week-slot.now { color:var(--accent); border-color:currentColor }
 .week-slot.settled { background:#e1f6ef }
-.plan-action { margin-top:3.6rem }
+.plan-action { margin-top:3.6rem; margin-right:15rem }
+.execution .hint { margin-right:15rem }
 .plan-action .primary { width:19rem; padding:.92em; font-size:1.14rem; border-radius:.85rem }
 .plan-action button:not(.primary),.thread-title button,.chat nav [data-greet] { color:var(--accent); padding:.42em .8em; border-radius:.5em; background:var(--faint) }
 .plan-action .deficit { margin-bottom:.8rem }
@@ -140,3 +141,55 @@ html:has(#debug):not(.fold) .content { font-size:1.06rem }
 .usage b { grid-column:1/-1 }
 .usage div { padding:.65em .9em; border-radius:var(--radius); background:var(--faint); font-size:.92em }
 .usage strong { display:block; color:var(--accent); font-size:1.45em; overflow-wrap:anywhere }
+
+/* 左侧队列和中间演出共享桌面右下角的属性面板。 */
+.performance {
+  display:grid; height:100%; padding:1.35rem 1.15rem; gap:1.45rem;
+  grid-template-columns:13rem minmax(0,1fr) 14.9rem; grid-template-rows:minmax(0,1fr);
+  font-size:1rem; background:linear-gradient(135deg,#eaf5ff,#f7fbff 58%,#e4f1ff)
+}
+.run-order { display:grid; grid-template-rows:auto 1fr; gap:1rem; padding:.6rem .35rem; text-align:center }
+.run-order strong { font-size:1.1rem }
+.run-order ol { margin:0; padding:0; display:flex; flex-direction:column; justify-content:space-between; list-style:none }
+.run-order li { display:flex; position:relative; align-items:center; gap:.86rem; padding:0 1.25rem; height:3.9rem; background:white; border:var(--border); border-radius:.95rem; color:#476184 }
+.run-order li:not(:last-child)::after { content:'↓'; position:absolute; width:100%; left:0; top:calc(100% + .14rem); font-size:1.55rem; color:#88a8ce }
+.run-order li b { width:1.74rem; line-height:1.74rem; border-radius:50%; font-size:.88rem; background:#ebf2fe }
+.run-order .current { background:linear-gradient(125deg,#398fff,#1d65e3); color:white; box-shadow:0 .28rem .88rem #236cdb33 }
+.current b { background:#ffffff35; color:#2165c6 }
+.run-order .finished { color:#107964; background:#f3fffb }
+.finished b { background:#d7f6e8 }
+.run-scene,.week-report { overflow:hidden; border-radius:1.25rem; border:1px solid #cee0f6; background:white; box-shadow:0 .4rem 1.6rem #24519510 }
+.run-scene { display:grid; grid-template-rows:minmax(0,1fr) 8.4rem 4.6rem }
+.illustration { position:relative; background:#c4e4ff }
+.illustration img { position:absolute; width:100%; height:100%; object-fit:cover }
+.illustration h2 { position:absolute; top:1rem; left:1rem; padding:.38rem .9rem; border-radius:.7rem; font-size:1.03rem; color:white; background:#172e59db }
+.run-story { display:flex; align-items:center; gap:1rem; background:linear-gradient(110deg,#e4f4ff,#fff); padding:0 1.5rem 0 .6rem }
+.show-pet { width:8.4rem; flex:none; position:relative; height:100% }
+.show-pet .pet { inset:auto 0 0; margin:auto; height:9.1rem; width:7.37rem; pointer-events:none }
+.show-pet .pet::before { bottom:.3rem; height:.42rem }
+.narration { flex:1; line-height:1.6; font-size:1.13rem }
+.fish-line { margin-top:.35rem; opacity:0; transform:translateY(.4rem); transition:.2s }
+.fish-line b { margin-right:.55rem; color:var(--accent) }
+.narration:has(.fish-line) p { font-size:.95rem; color:#587093 }
+.speaking .fish-line,.speaking .slide-bubble { opacity:1; transform:none }
+.show-pet .slide-bubble { position:absolute; width:4.25rem; height:auto; top:-.9rem; left:-.6rem; z-index:1; opacity:0; transform:translateY(.3rem); transition:.25s }
+.speaking .show-pet .slide-bubble { opacity:1; transform:none }
+.run-actions { display:flex; align-items:center; flex-direction:column; gap:5rem; padding-top:.5rem }
+.run-actions [data-skip-show] { display:flex; align-items:center; gap:.35rem; font-size:1.14rem; align-self:flex-start; padding:.5rem .9rem; color:var(--accent); border-radius:.5rem }
+.run-actions [data-skip-show]:enabled:hover { background:#dcecff }
+.run-actions .primary { width:13rem; font-size:1.14rem; padding:1rem 0 }
+.run-actions .primary:disabled { background:#d8e6f8; color:#597492; box-shadow:none; opacity:1 }
+.payout,.payout>div { display:flex; align-items:center; gap:1.15rem }
+.payout { padding:0 1.2rem; border-top:var(--border) }
+.payout>div { flex:1; justify-content:space-evenly; font-size:.96rem }
+.run-meter { width:100%; height:.52rem; background:#e2edff; border-radius:1rem; overflow:hidden }
+.run-meter::before { content:""; display:block; height:100%; background:linear-gradient(90deg,#2871ed,#55ccff); transform-origin:left; animation:fillMeter var(--run-time) linear both }
+@keyframes fillMeter { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+.payout small { display:block; color:#2266cc; font-size:.78rem; opacity:1 }
+.earned b { color:#098362 }
+.spent b { color:#c24d38 }
+.week-report { padding:1.6rem 2rem; overflow:auto }
+.week-report h2 { text-align:center; margin-bottom:1.5rem }
+.week-report .receipt { padding:1.1rem; font-size:1.02rem }
+#debug .fish-tune { display:flex; align-items:center; gap:.5rem; margin:.6rem 0 }
+#debug .fish-tune input { width:8.5em }

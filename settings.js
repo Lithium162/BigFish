@@ -25,7 +25,7 @@ for (const k of keys) {
   field(launchGroup,'init.'+k,'初始'+k,initialValues[k],unit(k),'下局');
   if (attributes.includes(k)) {
     field(launchGroup,'min.'+k,k+'下限',0,'点','下局',{min:-10000});
-    field(launchGroup,'max.'+k,k+'上限',100,'点','下局');
+    field(launchGroup,'max.'+k,k+'上限',k==='心情'?100:1200,'点','下局');
   }
 }
 field(launchGroup,'cap','精力上限',initialValues.精力,'点','立即',{min:1,max:100});
@@ -38,6 +38,21 @@ field(planGroup,'last','随机结束周',14,'周','下局',weekRange);
 field(planGroup,'count','可重复抽取数',1,'个/周','下局',{source:'系统设计'});
 field(planGroup,'moodBase','日程标准心情',60,'点','下一格');
 field(planGroup,'moodRate','心情每点影响学业、技术',1,'%','下一格',{step:'any'});
+field(planGroup,'fishSeed','肥鱼随机种子',20261220,'整数','下局',{max:4294967295});
+field(planGroup,'fishMode','肥鱼帮助','自动','模式','下一格',{list:['自动','必触发','必不触发']});
+field(planGroup,'fishBase','基础触发率',10,'%','下一格',{step:'any',max:100});
+field(planGroup,'fishRate','亲密度平方根系数',2,'%','下一格',{step:'any'});
+field(planGroup,'fishDivisor','智慧值平方根除数',30,'点','下一格',{min:1,step:'any'});
+field(planGroup,'referenceGain','参考单次收益',25,'点','下一格',{min:1});
+field(planGroup,'referenceCount','参考次数',8,'次','下一格',{min:1});
+const milestones=['D','C','B','A','S','SS','SSS'];
+for (let i=1;i<milestones.length;i++) {
+  field(planGroup,'threshold.'+i,milestones[i]+' 段门槛',Math.ceil(1200*i*i/36),'点','下一格',{min:1});
+}
+for (const extra of Object.values(book.extras ?? {}).flat()) {
+  field(actionGroup,extra.id+'.affinity','亲密度奖励',extra.affinity,'点','下一格',
+    {item:extra.id+' '+extra.name,source:'日程事件表'});
+}
 const eventTitle = e => e.id+' '+(e.schedule?.name ?? e.name);
 for (const e of book.events) {
   const item = eventTitle(e);

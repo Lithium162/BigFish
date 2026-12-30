@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector);
 const apps = ['Qtalk', '咕噜噜浏览器', '鱼缸', '日历'];
 const planApp = apps.length;
-const skills = [['tech','技术'],['book','学业'],['mood','心情']];
+const skills = [['tech','技术'],['book','学业'],['mood','亲密度','肥鱼亲密度'],['bulb','智慧值','肥鱼智慧值'],['smile','心情']];
 const menu = $('#launchers');
 const panel = $('.window');
 const pet = $('.pet');
@@ -30,9 +30,9 @@ document.addEventListener('keydown', e => {
 
 let activeApp=-1, playTimer, noticeTimer;
 const debugMode = new URLSearchParams(location.search).get('debug')==='1';
-const slot = 'qtalk.v3.'+(debugMode?'test':'normal');
+const slot = 'qtalk.v4.'+(debugMode?'test':'normal');
 const esc = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-let overrides = debugMode ? JSON.parse(localStorage.getItem('qtalk.v3.config') ?? '{}') : {};
+let overrides = debugMode ? JSON.parse(localStorage.getItem('qtalk.v4.config') ?? '{}') : {};
 let config = {...defaults,...overrides};
 let saved = JSON.parse(localStorage.getItem(slot));
 let game,opening;
@@ -56,7 +56,7 @@ function restart() {
   openApp(-1);
 }
 function save() {
-  localStorage.setItem(slot,JSON.stringify({version:3,game,opening}));
+  localStorage.setItem(slot,JSON.stringify({version:4,game,opening}));
 }
 function track(k) {
   const [low,high]=game.bounds[k] ?? [0,Math.max(1,config['init.'+k],game.stats[k])];
@@ -65,7 +65,7 @@ function track(k) {
 }
 function refresh() {
   // 鱼缸和桌面共用同一块画布，切换窗口时保留正在播放的动作。
-  const petHost = activeApp===2 ? $('.portrait') : petHome;
+  const petHost = $('.show-pet') ?? (activeApp===2 ? $('.portrait') : petHome);
   if (pet.parentElement!==petHost) petHost.append(pet);
   const v=game.stats;
   document.documentElement.style.setProperty('--motion',config.motion+'ms');
@@ -73,13 +73,14 @@ function refresh() {
   $('.energy b').textContent=v.精力+'/'+config.cap;
   $('.energy').title='下周恢复至 '+recovery(game,config)+' / '+config.cap;
   $('.cells').innerHTML=Array.from({length:config.cap},(_,i)=>'<i class="'+(i<v.精力?'on':'')+'"></i>').join('');
-  $('.stats').innerHTML=skills.map(([glyph,k])=>
-    `<div class="stat">${icon(glyph)}<span>${k}</span>${track(k)}<b>${v[k]}</b></div>`).join('');
+  $('.stats').hidden=activeApp===3;
+  $('.stats').innerHTML=skills.map(([glyph,k,label=k])=>
+    `<div class="stat">${icon(glyph)}<span>${label}</span>${track(k)}<b>${v[k]}</b></div>`).join('');
   document.querySelectorAll('.shortcut .art').forEach(el=>{
     const chat=el.parentNode.dataset.app==='0';
     el.dataset.badge=chat ? game.pending.filter(p=>p.unread).length || '' : '';
   });
-  const action=isTraining(game)?(game.schedule.phase==='planning'?'安排本周日程':'继续本周日程'):(game.week===term.weeks?'重新开局':'结束本周日程');
+  const action=game.schedule.phase==='complete'?'完成本周结算':isTraining(game)?(game.schedule.phase==='planning'?'安排本周日程':'继续本周日程'):(game.week===term.weeks?'重新开局':'结束本周日程');
   next.innerHTML=panel.hidden ? action+icon('next') : icon('back')+'返回桌面';
   save();
   if (debugMode) window.refreshDebug?.();
@@ -113,8 +114,7 @@ next.onclick=()=>{
   ask('结束第 '+game.week+' 周？',info+'\n精力 '+game.stats.精力+' → '+recovery(game,config)+' / '+config.cap+'，聊天记录保留。','进入下一周',()=>changeWeek(game.week+1));
 };
 function actionButton(a) {
-  const rate=a.node && current(game,game.contact)?.position?game.schedule.active.multiplier:1;
-  const bill=quoteAction(game,config,a.id,rate);
+  const bill=quoteAction(game,config,a.id);
   return `<button class="activity" data-action="${a.id}" ${bill.error?'disabled':''}>
     <strong>${esc(a.text ?? a.name)}</strong>${bill.summary?'<small>'+esc(bill.summary)+'</small>':''}
     ${bill.error?'<small class="deficit">'+esc(bill.error)+'</small>':''}</button>`;
@@ -152,7 +152,6 @@ function renderChat() {
   if (p?.manual) replies='<button class="primary" data-begin>开始对话</button>';
   else if (p?.waiting) {
     replies=choicesFor(p).map(actionButton).join('');
-    if (p.position && blockedChoices(game,config)) replies+='<button class="primary" data-skip>全部回复不可选 · 跳过此格</button>';
   }
   else if (p) {
     const m=book.nodes[p.node][p.pos];
@@ -204,31 +203,30 @@ function renderApp() {
     input.oninput();
   }
   if (activeApp===2) content.innerHTML=`<div class="tank"><div class="portrait"></div><article><h2>${esc(book.people[1001].name)}</h2><p>已陪伴你走过 ${(game.week-1)*7} 天</p>
-    ${['亲密度','智慧值'].map(k=>`<div class="fish-stat">${k}${track(k)}${game.stats[k]}</div>`).join('')}
     <section class="usage"><b>Token 用量</b>
       <div>本周 <strong data-usage="week">${tokenUsage(game,game.week)}</strong></div>
       <div>本学期 <strong data-usage="term">${tokenUsage(game)}</strong></div>
     </section>
     <button class="primary" data-contact="2001">在 Qtalk 聊天</button></article></div>`;
   if (activeApp===3) content.innerHTML=calendarPage();
-  if (activeApp===planApp) content.innerHTML=planner();
+  if (activeApp===planApp) content.innerHTML=showingSlot() || game.schedule.phase==='complete' ? performancePage() : planner();
 }
-function updateView() {
+function updateView(skipped=false) {
   clearTimeout(playTimer);
+  window.setPetExpression?.('');
   if (game.schedule.phase==='next') {
     runSchedule(game,config);
     return continuePlan();
   }
-  if (game.schedule.phase==='complete') {
-    opening=closeSchedule(game,config);
-    openApp(3);
-    notice('进入第 '+game.week+' 周 · 上周已结算');
-    return;
-  }
   if (!panel.hidden) renderApp();
   refresh();
+  if (activeApp===planApp && showingSlot()) playPerformance(skipped);
 }
 function openApp(index) {
+  if (game.schedule.phase==='playing' && (index===0 || index===1)) {
+    notice('请先完成当前日程，再处理其他事件。');
+    return;
+  }
   if (index!==activeApp) $('.content').replaceChildren();
   activeApp=index;
   panel.hidden=index<0;
@@ -281,4 +279,5 @@ function updateClock() {
 }
 updateClock();
 setInterval(updateClock,15000);
-updateView();
+if (showingSlot() || game.schedule.phase==='complete') continuePlan();
+else updateView();

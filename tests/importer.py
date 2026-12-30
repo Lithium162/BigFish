@@ -7,20 +7,22 @@ from copy import deepcopy
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build
 
-source = build.read_tables(build.BOOK)
+source = build.load_sources()
 with NamedTemporaryFile(dir=build.ROOT / "tests", suffix=".js", delete=False) as tmp:
     output = Path(tmp.name)
 try:
     build.export(output=output)
     before = output.read_bytes()
     assert before == build.OUTPUT.read_bytes()
-    build.export(build.ROOT / "策划" / build.BOOK.name, output)
+    build.export(build.ROOT / "策划" / build.BOOK.name, output, build.ROOT / "策划" / build.REWRITE.name)
     assert output.read_bytes() == before
     for name, key, bad in [
-        ("日程表", "日程分类", "不是日程"),
-        ("日程表", "事件ID", "8888"),
-        ("日程表", "解锁事件ID", "999"),
-        ("日程表", "基础消耗", "精力-1"),
+        ("日程事件表", "日程分类", "不是日程"),
+        ("附加事件", "可触发日程ID", "8888"),
+        ("附加事件", "表情名", ""),
+        ("附加事件", "亲密度", "-1"),
+        ("日程事件表", "解锁事件ID", "999"),
+        ("日程事件表", "技术", "25.5"),
         ("事件表", "事件ID", "3001"),
         ("事件表", "会话ID", "999"),
         ("事件表", "起始节点", "345"),
@@ -34,10 +36,8 @@ try:
     ]:
         t = deepcopy(source)
         loc, row = t[name][1 if name=="事件表" and key=="事件ID" else 0]
-        if name=="日程表" and key=="事件ID":
-            loc="事件表 第 9 行"
         row[key] = bad
-        with patch.object(build, "read_tables", return_value=t):
+        with patch.object(build, "load_sources", return_value=t):
             try:
                 build.export(output=output)
             except ValueError as error:
@@ -62,20 +62,26 @@ assert study["cost"] == {"精力": 0, "Token": 120}
 assert study["gain"] == {"学业": 0}
 print("PASS zero values and previous file preserved")
 events = data["events"]
-assert (len(events), sum(bool(e["schedule"]) for e in events), sum(map(len,data["nodes"].values())), len(data["choices"])) == (39,3,263,68)
+assert (len(events), sum(bool(e["schedule"]) for e in events), sum(map(len,data["nodes"].values())), len(data["choices"])) == (41,5,266,68)
 assert [sum(e["subtype"] == k for e in events) for k in ("私聊","群聊")] == [18,13]
-assert [e["pre"] for e in events if e["schedule"]] == ["3003","3004","3002"]
+assert [e["pre"] for e in events if e["schedule"]] == ["3003","3004","3002","3040","3041"]
 assert events[21]["pre"] == "3021和3036"
-t["日程表"][0][1].update(解锁事件ID="3002", 基础消耗="精力0", 获得效果="智慧值+3")
+assert [e["name"] for e in events if e["schedule"]] == ["研究技术","打游戏","去学习","参数调优","插件开发"]
+assert {k:[e["id"] for e in v] for k,v in data["extras"].items()} == {
+    3008:[5001],3010:[5002],3009:[5003],3015:[5004],3016:[5005]}
+assert all(v[0]["affinity"] == 10 for v in data["extras"].values())
+assert data["extras"][3010][0]["expression"] == "bubble_slide"
+assert all(e["schedule"]["cost"] == {} for e in events if e["schedule"])
+t["日程事件表"][0][1].update(解锁事件ID="3002", 技术="-3", 智慧值="+3")
+t["日程事件表"][1][1]["心情"] = ""
+t["附加事件"][5][1].update(可触发日程ID="3010", 亲密度="0")
 t["事件表"][0][1]["子类型"] = "群聊"
-t["事件表"][7][1]["事件名称"] = ""
-t["事件表"][8][1]["事件名称"] = "过期缓存"
-t["日程表"][1][1]["基础消耗"] = ""
-result = build.compile_data(t)["events"]
-assert [e["name"] for e in result if e["schedule"]] == ["研究技术","打游戏","去学习"]
+trial = build.compile_data(t)
+assert [e["id"] for e in trial["extras"][3010]] == [5002,5006]
+result = trial["events"]
 assert all(e["chat"] is None and e["start"] is None for e in events if e["schedule"])
 by_id={e["id"]:e for e in events}
-for i,node,chat,pre in [(3037,300801,2005,"3003"),(3038,300901,2006,"3004"),(3039,301001,2004,"3002")]:
+for i,node,chat,pre in [(3037,303701,2005,"3003"),(3038,303801,2006,"3004"),(3039,303901,2004,"3002")]:
     e=by_id[i]
     assert (e["start"],e["chat"],e["pre"],e["weight"],e["repeat"])==(node,chat,pre,0.25,True)
 assert [by_id[i]["pre"] for i in (3017,3018,3019)] == ["3003","3002","3004"]
@@ -83,7 +89,7 @@ stay=next(o for o in data["choices"] if o["id"]==4020)
 assert stay["cost"]=={"精力":0} and stay["gain"]=={"心情":4}
 assert result[0]["subtype"] == "私聊"
 assert result[7]["pre"] == "3002"
-assert result[7]["schedule"]["cost"] == {"精力":0}
-assert result[8]["schedule"]["cost"] == {}
-assert result[7]["schedule"]["gain"] == {"智慧值":3}
-print("PASS external and local data, schedule linkage and stale formula values")
+assert result[7]["schedule"]["gain"] == {"心情":-8,"学业":0,"技术":-3,"亲密度":0,"智慧值":3}
+assert result[8]["schedule"]["gain"]["心情"] == 0
+assert by_id[3010]["schedule"]["gain"]["学业"] == 25
+print("PASS external and local data, signed gains, bound extras and previous story")

@@ -40,8 +40,8 @@ async function test(channel) {
     const change=async(s,v)=>{await $(s).fill(String(v));await $(s).press('Tab');};
     const waitEnd=i=>p.waitForFunction(id=>game.completed.some(e=>e.id===id),i,{timeout:20000});
     const join=async()=>{await app(1);await action(3023);await confirm();await waitEnd(3023);};
-    const ordinary=()=>p.evaluate(()=>localStorage.getItem('qtalk.v3.normal'));
-    const legacy=['qtalk.v1.normal','qtalk.v1.test','qtalk.config','qtalk.presets','qtalk.v2.normal','qtalk.v2.test','qtalk.v2.config','qtalk.v2.presets'];
+    const ordinary=()=>p.evaluate(()=>localStorage.getItem('qtalk.v4.normal'));
+    const legacy=['qtalk.v3.normal','qtalk.v3.test','qtalk.v3.config','qtalk.v3.presets','qtalk.v1.normal','qtalk.v1.test','qtalk.config','qtalk.presets','qtalk.v2.normal','qtalk.v2.test','qtalk.v2.config','qtalk.v2.presets'];
     const add=id=>click('[data-add="'+id+'"]');
     const study=Array(5).fill(3010);
     const reload=async()=>{
@@ -61,8 +61,10 @@ async function test(channel) {
     }
     async function execute(blocked=false) {
       const w=(await read()).week;
+      await p.evaluate(()=>config.instant=true);
       await click('[data-confirm-plan]');await confirm();
       if(blocked) return show('[data-retry]');
+      await click('[data-finish-week]:enabled');
       await p.waitForFunction(n=>game.week===n,w+1);
       await show('.receipts');
       assert.equal(await $('[data-week="'+w+'"] [data-slot]').count(),5);
@@ -130,12 +132,13 @@ async function test(channel) {
       await snap('weekly-plan-'+channel);
       await execute();
       const s=await read();
-      assert.equal(s.stats.学业,45);
-      assert.equal(s.weeks[0].results[4].after.精力,3);
+      assert.equal(s.stats.心情,20);
+      assert(s.stats.学业>20);
+      assert.equal(s.weeks[0].results[4].after.精力,8);
       assert.deepEqual(s.history,before.history);
       assert.deepEqual(s.weeks[0].results.map(r=>r.id),study);
       assert.equal(s.report.repeat.length,1);
-      assert(!s.offered.includes(3039));
+      assert.deepEqual(s.report.repeat,[3039]);
       assert.equal(await $('[data-event="3002"]').count(),1);
       await reload();
       console.log(channel,'PASS first-week locks, unlock at END, repeat x5, direct settlement and reload');
@@ -146,22 +149,15 @@ async function test(channel) {
       for(let i=1;i<=4;i++) {
         await action(3012);await confirm();await p.waitForFunction(n=>game.stats.精力===n,8-i);
       }
-      await fill();await execute(true);
-      const blocked=await read();
-      assert.equal(blocked.schedule.results.length,4);
-      assert.match(await $('.deficit').innerText(),/精力还差 1/);
-      await reload();await click('.advance');await click('[data-retry]');
-      assert.deepEqual(await read(),blocked);
-      await click('[data-skip]');await show('.receipts');
+      await fill();await execute();
       const s=await read();
       assert.equal(s.week,3);
-      assert.equal(s.stats.学业,85);
-      assert.equal(s.completed.filter(e=>e.id===3010&&e.week===2).length,4);
+      assert.equal(s.weeks[1].results.length,5);
+      assert.equal(s.weeks[1].results[4].after.精力,4);
       assert.equal(s.pending.some(e=>e.id===3020),joined);
-      assert.match(await $('.receipts').innerText(),/已跳过/);
       assert.match(await $('.receipts').innerText(),joined?/已加入 Bot/:/未加入 Bot/);
       await reload();
-      console.log(channel,'PASS blocked fifth, retry and skip, joined =',joined);
+      console.log(channel,'PASS zero energy cost, joined =',joined);
     }
     async function special(week) {
       await fill();await click('[data-confirm-plan]');
@@ -243,19 +239,20 @@ async function test(channel) {
       await click('[data-up="1"]');await click('[data-down="0"]');
       await $('[data-replace="4"]').selectOption('3010');
       await execute();
-      assert.equal((await read()).stats.学业,37);
+      assert((await read()).stats.学业>20);
       await plan();assert.equal(await $('[data-add]:enabled').count(),3);
+      await tab('tune');await search('3010');await change(field('3010.cost.精力'),1);await tab('live');
       await change('[data-stat="精力"]',4);
       await fill();await execute(true);
       await reload();await click('.advance');
       await change('[data-stat="精力"]',1);
-      await click('[data-retry]');await show('.receipts');
-      assert.equal((await read()).stats.学业,67);
+      await click('[data-retry]');await click('[data-finish-week]:enabled');await show('.receipts');
+      assert.equal((await read()).weeks[1].results[4].after.精力,0);
       await app(2);assert.equal(await $('[data-usage="term"]').innerText(),'0');
       for(const week of [3,3,4]) {
         if(week!==(await read()).week) await jump(week);
-        await force(3015);await action(4024);
-        await p.waitForFunction(()=>!game.pending.some(t=>t.id===3015));
+        await force(3040);await action(4024);
+        await p.waitForFunction(()=>!game.pending.some(t=>t.id===3040));
       }
       await reload();await app(2);
       assert.equal(await $('[data-usage="term"]').innerText(),'360');
@@ -268,11 +265,11 @@ async function test(channel) {
       assert(await tankCanvas.evaluate(el=>el.matches('.portrait > .pet > canvas')));
       await snap('weekly-usage');
       await app(3);
-      assert.equal(await $('[data-event="3015"]').count(),3);
+      assert.equal(await $('[data-event="3040"]').count(),3);
       for (const [event,choice] of [[3038,4016],[3019,4035],[3029,4053]]) {
         await force(event);await action(choice);await waitEnd(event);
       }
-      assert.equal((await read()).stats.精力,2);
+      assert.equal((await read()).stats.精力,3);
       assert.equal((await read()).schedule.index,0);
       await tab('result');await show('#result .log');await tab('live');
       await click('#restore');assert.equal((await read()).schedule.ids.length,0);

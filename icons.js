@@ -1,5 +1,8 @@
 // 桌面及任务栏的矢量图标，使用本地路径，断网也能显示。
 const glyphs = {
+  gamepad: '<path d="M8 6h8q4 0 5 6l1 6q-1 4-6-2H8q-5 6-6 2l1-6q1-6 5-6ZM6 11h4M8 9v4m7-2h.1m2.5 2h.1"/>',
+  tune: '<path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
+  plugin: '<path d="M4 4h6a3 3 0 1 1 6 0h4v6a3 3 0 1 1 0 6v4H4v-6a3 3 0 1 0 0-6Z"/>',
   wifi: '<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 15.5a5.5 5.5 0 0 1 7 0"/><circle cx="12" cy="19" r=".8" fill="currentColor"/>',
   volume: '<path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8m3-11q6 7 0 14"/>',
   start: '<g fill="currentColor" stroke="none"><rect x="2" y="2" width="9" height="9" rx="2"/><rect x="13" y="2" width="9" height="9" rx="2"/><rect x="2" y="13" width="9" height="9" rx="2"/><rect x="13" y="13" width="9" height="9" rx="2"/></g>',
@@ -8,6 +11,8 @@ const glyphs = {
   bolt: '<path d="M14 2 4 14h7l-1 8 10-13h-7Z" fill="currentColor"/>',
   tech: '<path d="m7 6-6 6 6 6M17 6l6 6-6 6m-3-14-4 16"/>',
   book: '<path d="M12 6Q8 3 2 4v14q6-1 10 2 4-3 10-2V4q-6-1-10 2v14"/>',
+  bulb: '<path d="M8 16c0-3-3-3-3-8a7 7 0 0 1 14 0c0 5-3 5-3 8Z M9 19h6m-5 3h4M12 16v-6l-2-2m2 2 2-2"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 9v1m8-1v1M7 14q5 7 10 0"/>',
   mood: '<path d="M12 21 3.6 12C-2 5 7 0 12 7c5-7 14-2 8.4 5Z" fill="currentColor"/>',
   back: '<path d="m9 5-6 6 6 6M3 11h12a5 5 0 0 1 0 10h-2"/>',
   next: '<path d="m5 6 6 6-6 6m8-12 6 6-6 6"/>',

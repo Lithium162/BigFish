@@ -11,7 +11,8 @@ def sync(weekly=False):
         build.export()
         return
     files = [build.PLAN / name for name in (
-        "系统设计文档（周日程版）.md", "任务2A-周日程改造.md", build.BOOK.name,
+        "系统设计文档（周日程版）.md", "任务2A-周日程改造.md", build.BOOK.name, build.REWRITE.name,
+        "任务2B-日程演出与肥鱼附加事件.md",
     )]
     if not weekly:
         files.extend(build.PLAN / name for name in (
@@ -23,7 +24,8 @@ def sync(weekly=False):
     # 先完整读取并校验，再发布同一份快照。
     snapshot = {path.name: path.read_bytes() for path in files}
     book = BytesIO(snapshot[build.BOOK.name])
-    data = build.compile_data(build.read_tables(book))
+    rewrite = BytesIO(snapshot[build.REWRITE.name])
+    data = build.compile_data(build.load_sources(book, rewrite))
     target.mkdir(exist_ok=True)
     for name, content in snapshot.items():
         dest = target / name

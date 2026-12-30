@@ -13,7 +13,7 @@ function plan(s,first,last) {
 }
 function fresh(cfg) {
   const s = {
-    week:1,seed:cfg.seed,rng:cfg.seed,events:rules(cfg),count:cfg.count,carry:0,
+    week:1,seed:cfg.seed,rng:cfg.seed,fishRng:cfg.fishSeed,events:rules(cfg),count:cfg.count,carry:0,
     weeks:[],stats:{},bounds:{},drawn:[],completed:[],log:[],history:{},contact:null
   };
   s.plan = plan(s,cfg.first,cfg.last);
@@ -122,11 +122,6 @@ function finish(s,p) {
 }
 function completeEvent(s,p) {
   s.completed.push({week:s.week,id:p.id,position:p.position});
-  if (p.position) {
-    endSlot(s);
-    unlock(s);
-    return;
-  }
   const e = eventById(s,p.id);
   if (p.chat && !s.log.some(l=>l.week===s.week && l.event===p.id)) record(s,p,null,{},{...s.stats});
   if (!p.chat && e.trigger==='主动' && e.repeat) offer(s,e);
@@ -178,9 +173,9 @@ function charge(s,cfg,p,option,bill) {
   record(s,p,option,bill.cost,before,bill.tokens);
 }
 function act(s,cfg,p,option=null) {
-  if (!s.pending.includes(p)) return;
+  if (s.schedule.phase==='playing' || !s.pending.includes(p)) return;
   if (p.chat && (!p.waiting || current(s,p.chat)!==p || option?.node!==p.node)) return;
-  const bill=quoteAction(s,cfg,option?.id ?? p.id,p.position?s.schedule.active.multiplier:1);
+  const bill=quoteAction(s,cfg,option?.id ?? p.id);
   if (bill.error) return;
   charge(s,cfg,p,option?.id ?? null,bill);
   if (option) {
@@ -196,7 +191,6 @@ const greetingIds=[3002,3003,3004];
 const isTraining=s=>s.week>=1 && s.week<=15;
 const activities=s=>s.events.filter(e=>e.schedule && e.subtype!=='随机附加事件');
 const available=s=>activities(s).filter(e=>!excluded(s,e));
-const slotChat=s=>s.pending.find(p=>p.position);
 const choicesFor=p=>book.choices.filter(o=>o.node===p.node);
 
 function resumeGreeting(s,id) {
@@ -242,62 +236,101 @@ function confirmSchedule(s,cfg) {
 function moodMultiplier(s,cfg) {
   return Math.max(0,100+(s.stats.心情-cfg.moodBase)*cfg.moodRate)/100;
 }
-// 每个位置只在进入 next 时扣一次基础费用。对话退出后才会开启下一格。
-function runSchedule(s,cfg) {
-  const w=s.schedule;
-  while (w.phase==='next' || w.phase==='blocked') {
-    const e=eventById(s,w.ids[w.index]);
-    const position=w.index+1;
-    const multiplier=moodMultiplier(s,cfg);
-    const bill=quoteAction(s,cfg,e.id,multiplier);
-    w.error=excluded(s,e)||bill.error;
-    if (w.error) {
-      w.phase='blocked';
-      return;
-    }
-    w.active={week:s.week,position,id:e.id,multiplier,before:{...s.stats},logStart:s.log.length};
-    const p={position,id:e.id,chat:e.chat,node:e.start,pos:0,waiting:false,unread:false};
-    charge(s,cfg,p,null,bill);
-    if (p.chat) {
-      w.phase='dialogue';
-      s.pending.unshift(p);
-      s.contact=p.chat;
-      return;
-    }
-    // 独立活动直接完成，不经过 Qtalk 队列。
-    completeEvent(s,p);
+function growthRate(value,cfg) {
+  let low=0;
+  for (let i=1;i<milestones.length;i++) {
+    const high=cfg['threshold.'+i];
+    if (value<high) return (high-low)/(cfg.referenceGain*cfg.referenceCount);
+    low=high;
   }
+  return 0;
 }
-function blockedChoices(s,cfg) {
-  const p=slotChat(s);
-  return p?.waiting && choicesFor(p).every(o=>quoteAction(s,cfg,o.id,s.schedule.active.multiplier).error);
+function fishProbability(affinity,cfg) {
+  return Math.min(1,(cfg.fishBase+cfg.fishRate*Math.sqrt(Math.max(0,affinity)))/100);
+}
+function fishMultiplier(wisdom,cfg) {
+  return 1+Math.sqrt(Math.max(0,wisdom))/cfg.fishDivisor;
+}
+// 比较有、无帮助时的实际变化。两条路径各自只取整一次，再应用属性边界。
+function quoteSchedule(s,cfg,id,extra=null) {
+  const bill=quoteAction(s,cfg,id);
+  const mood=moodMultiplier(s,cfg);
+  const fish=extra?fishMultiplier(s.stats.智慧值,cfg):1;
+  const before={...s.stats},after={},changes={},help={},growth={};
+  const summary=[];
+  for (const k of keys) {
+    const base=bill.gain[k] ?? 0;
+    const cost=bill.cost[k] ?? 0;
+    const study=k==='学业'||k==='技术';
+    const grows=study || k==='智慧值';
+    const start=before[k];
+    growth[k]=grows?growthRate(start,cfg):1;
+    const value=base>0 ? base*growth[k]*(study?mood:1) : base;
+    const bonus=extra && k==='亲密度'?cfg[extra.id+'.affinity']:0;
+    const boosted=base>0 && (grows || k==='心情');
+    const normal=limit(s,cfg,k,start-cost+Math.round(value));
+    after[k]=limit(s,cfg,k,start-cost+Math.round(boosted?value*fish:value)+bonus);
+    changes[k]=after[k]-start;
+    help[k]=boosted?after[k]-normal:0;
+    if (changes[k] || base || cost) summary.push(k+(changes[k]>=0?' +':' ')+changes[k]);
+  }
+  const gainTargets=attributes.filter(k=>k!=='亲密度' && bill.gain[k]>0);
+  return {id,before,after,extra,mood,multiplier:mood,fish,growth,changes,help,gainTargets,
+    cost:bill.cost,tokens:bill.tokens,error:bill.error,summary:summary.join(' · ')};
+}
+function runSchedule(s,cfg,expected=s.schedule.active) {
+  const w=s.schedule;
+  if (w.active!==expected) return;
+  if (w.phase==='receipt') {
+    w.active=null;
+    w.index++;
+    if (w.index===slotCount) {
+      w.phase='complete';
+      return;
+    }
+    w.phase='next';
+  }
+  if (w.phase!=='next' && w.phase!=='blocked') return;
+  const id=w.ids[w.index];
+  const base=quoteSchedule(s,cfg,id);
+  w.error=excluded(s,eventById(s,id))||base.error;
+  if (w.error) {
+    w.phase='blocked';
+    return;
+  }
+  const lines=book.extras[id] ?? [];
+  const probability=fishProbability(s.stats.亲密度,cfg);
+  // 每格消耗一次单独的随机序列。用条件分布中的相对位置选择同类台词。
+  const stream={rng:s.fishRng};
+  const roll=random(stream);
+  s.fishRng=stream.rng;
+  const odds=cfg.fishMode==='必触发'?1:cfg.fishMode==='必不触发'?0:probability;
+  const extra=roll<odds ? lines[Math.floor(roll/odds*lines.length)] : null;
+  const bill=extra?quoteSchedule(s,cfg,id,extra):base;
+  w.active={...bill,week:s.week,position:w.index+1,roll,probability,options:[],reason:''};
+  w.phase='playing';
+}
+function finishSlot(s,cfg,expected=s.schedule.active) {
+  const w=s.schedule;
+  if (w.phase!=='playing' || w.active!==expected) return;
+  const r=w.active;
+  s.stats={...r.after};
+  record(s,r,null,r.cost,r.before,r.tokens);
+  s.completed.push({week:s.week,id:r.id,position:r.position});
+  w.results.push(r);
+  w.phase='receipt';
+  unlock(s);
+  return r;
 }
 function skipBlocked(s,cfg) {
   const w=s.schedule;
-  if (w.phase==='blocked') {
-    w.active={week:s.week,position:w.index+1,id:w.ids[w.index],before:{...s.stats},logStart:s.log.length};
-  } else if (blockedChoices(s,cfg)) {
-    s.pending.splice(s.pending.indexOf(slotChat(s)),1);
-  } else return;
-  endSlot(s,w.error||'全部回复不可选');
-}
-function endSlot(s,reason='') {
-  const w=s.schedule;
-  const {logStart,...result}=w.active;
-  const entries=s.log.slice(logStart).filter(l=>l.position===result.position);
-  const cost={};
-  const after={...result.before};
-  for (const l of entries) {
-    for (const [k,v] of Object.entries(l.cost)) cost[k]=(cost[k]??0)+v;
-    // 执行中可切到别的应用，独立行动不计入日程收益。
-    for (const k of keys) after[k]+=l.after[k]-l.before[k];
-  }
-  const tokens=entries.reduce((total,l)=>total+l.tokens,0);
-  w.results.push({...result,cost,tokens,after,options:entries.map(l=>l.option).filter(Boolean),reason});
-  w.active=null;
+  if (w.phase!=='blocked') return;
+  w.active={week:s.week,position:w.index+1,id:w.ids[w.index],before:{...s.stats},after:{...s.stats},
+    options:[],cost:{},tokens:0,reason:w.error,extra:null,changes:{},help:{}};
+  w.results.push(w.active);
+  w.phase='receipt';
   w.error='';
-  w.index++;
-  w.phase=w.index===slotCount?'complete':'next';
+  runSchedule(s,cfg);
 }
 function closeSchedule(s,cfg) {
   if (s.schedule.phase!=='complete') return;

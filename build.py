@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent
 LOCAL_PLAN = ROOT / "策划目录.txt"
 PLAN = Path(LOCAL_PLAN.read_text(encoding="utf-8-sig").strip()) if LOCAL_PLAN.exists() else ROOT / "策划"
 BOOK = PLAN / "事件表（周日程版）.xlsx"
+REWRITE = PLAN / "事件表（周日程版_重写）.xlsx"
 OUTPUT = ROOT / "data.js"
 COSTS = ["精力", "Token"]
 STATS = "精力 心情 学业 技术 亲密度 智慧值".split()
@@ -41,17 +42,37 @@ def read_tables(path):
                 for e in xml("xl/_rels/workbook.xml.rels")}
         for sheet in xml("xl/workbook.xml").find("{*}sheets"):
             name = sheet.get("name")
-            if name not in ("人物表", "会话表", "事件表", "日程表", "对话表", "选项表"):
+            if name not in ("人物表", "会话表", "对话事件表", "浏览器事件表", "日程事件表", "对话表", "选项表"):
                 continue
             rid = next(v for k, v in sheet.items() if k.endswith("}id"))
             rows = tables[name] = []
             header = {}
             for r in xml(refs[rid]).find("{*}sheetData"):
                 cells = {c.get("r").rstrip("0123456789"): value(c) for c in r}
-                if r.get("r") == "1":
+                if name == "日程事件表" and cells.get("A") == "附加事件ID":
+                    rows = tables["附加事件"] = []
+                    header = cells
+                elif r.get("r") == "1":
                     header = cells
                 elif any(cells.values()):
                     rows.append((f"{name} 第 {r.get('r')} 行", {h: cells.get(k, "") for k, h in header.items()}))
+    return tables
+
+
+def load_sources(story=BOOK, rewrite=REWRITE):
+    tables = read_tables(story)
+    schedule = read_tables(rewrite)
+    for name in ("日程事件表", "附加事件"):
+        if not schedule.get(name):
+            raise ValueError(f"重写版日程事件表缺少{name}数据或表头")
+    tables["日程事件表"] = schedule["日程事件表"]
+    tables["附加事件"] = schedule["附加事件"]
+    tables["事件表"] = tables["对话事件表"] + tables["浏览器事件表"] + [
+        (loc, {"事件ID": r["事件ID"], "类型": "日程事件", "起始周": "1", "结束周": "15",
+               "会话ID": "", "起始节点": "", "可重复": "是", "权重": "", "触发方式": "主动"})
+        for loc, r in tables["日程事件表"]
+    ]
+    tables["事件表"].sort(key=lambda item: item[1]["事件ID"])
     return tables
 
 
@@ -104,7 +125,7 @@ def compile_data(tables):
         return values
 
     people, chats, events, nodes, choices = {}, {}, {}, {}, {}
-    for name in ("人物表", "会话表", "事件表", "日程表", "对话表", "选项表"):
+    for name in ("人物表", "会话表", "事件表", "日程事件表", "附加事件", "对话表", "选项表"):
         if name not in tables:
             raise ValueError(f"找不到工作表 {name}")
     if not tables["事件表"]:
@@ -135,14 +156,30 @@ def compile_data(tables):
             choices[i] = dict(id=i, loc=loc, node=node, text=required("回复内容"), to=to,
                               condition=condition("选择条件"), cost=amounts("消耗", COSTS), gain=amounts("获得效果", STATS))
         schedules = {}
-        for loc, row in tables["日程表"]:
+        for loc, row in tables["日程事件表"]:
             i = unique("事件ID", schedules)
             loc += f" · 事件 {i}"
             category = required("日程分类")
-            check(category in ("固定日程", "随机日程", "随机附加事件"), f"非法日程分类 {category}")
+            check(category == "固定日程", f"非法日程分类 {category}")
+            gain = {}
+            for stat in STATS[1:]:
+                amount = row[stat].strip() or "0"
+                check(re.fullmatch(r"[+-]?\d+", amount), f"{stat}需为整数")
+                gain[stat] = int(amount)
             schedules[i] = dict(loc=loc, name=required("日程名称"), category=category,
-                                unlock=number("解锁事件ID", 1), cost=amounts("基础消耗", COSTS),
-                                gain=amounts("获得效果", STATS))
+                                unlock=number("解锁事件ID", 1), cost={}, gain=gain)
+        extras, extra_ids = {}, set()
+        for loc, row in tables["附加事件"]:
+            i = unique("附加事件ID", extra_ids)
+            extra_ids.add(i)
+            check(row["事件分类"] == "随机附加事件", "附加事件分类需为随机附加事件")
+            if not row["可触发日程ID"].strip():
+                continue
+            target = number("可触发日程ID", 1)
+            check(target in schedules, f"日程事件表不存在日程 {target}")
+            extras.setdefault(target, []).append(dict(
+                id=i, name=required("附加事件名称"), scene=required("场景短句"),
+                line=required("肥鱼台词"), expression=required("表情名"), affinity=number("亲密度")))
         for loc, row in tables["事件表"]:
             i = unique("事件ID", events)
             loc += f" · 事件 {i}"
@@ -150,7 +187,7 @@ def compile_data(tables):
             check(kind in ("Qtalk事件", "日程事件", "浏览器事件"), f"未知类型 {kind}")
             schedule = schedules.get(i)
             if kind == "日程事件":
-                check(schedule, f"日程表缺少事件 {i}")
+                check(schedule, f"日程事件表缺少事件 {i}")
             elif schedule:
                 check(False, f"{schedule['loc']} 关联的类型应为日程事件")
             chat = start = None
@@ -161,7 +198,7 @@ def compile_data(tables):
                 chat, start = number("会话ID"), number("起始节点")
                 check(chat in chats, f"会话表不存在会话 {chat}")
                 check(start in nodes, f"对话表不存在起始节点 {start}")
-            # 事件表的日程名称、子类型和日程前置是展示公式，始终按源表关联。
+            # 固定日程按重写版配置，聊天类型取自沿用的会话表。
             subtype = schedule["category"] if schedule else (chats[chat]["kind"] if chat else row["子类型"])
             lo, hi = number("起始周", 1), number("结束周", 1)
             check(hi >= lo, "结束周早于起始周")
@@ -183,7 +220,7 @@ def compile_data(tables):
     for i, schedule in schedules.items():
         check(i in events, f"事件表不存在日程事件 {i}", schedule["loc"])
         target = schedule["unlock"]
-        check(target in events and target != i, f"事件表解锁 ID {target} 无效", schedule["loc"])
+        check(target in events and events[target]["type"] == "Qtalk事件", f"事件表解锁 ID {target} 无效", schedule["loc"])
     for event in events.values():
         for part in re.split(r"[,，和&、]+", event["pre"]) if event["pre"] else []:
             check(part.strip().isdigit() and int(part) in events, f"无效前置事件 {part}", event["loc"])
@@ -206,11 +243,11 @@ def compile_data(tables):
         check(option["to"] in reached, "选项没有通往 END 的出口", option["loc"])
     for i in nodes:
         check(str(i) in reached, f"节点 {i} 无出口", nodes[i][-1]["loc"])
-    return dict(people=people, chats=chats, events=list(events.values()), nodes=nodes, choices=list(choices.values()))
+    return dict(extras=extras, people=people, chats=chats, events=list(events.values()), nodes=nodes, choices=list(choices.values()))
 
 
-def export(path=BOOK, output=OUTPUT):
-    publish(compile_data(read_tables(path)), output)
+def export(path=BOOK, output=OUTPUT, rewrite=REWRITE):
+    publish(compile_data(load_sources(path, rewrite)), output)
 
 
 def publish(data, output):
