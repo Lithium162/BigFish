@@ -43,7 +43,8 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
         if(route==='normal') {
           await p.waitForSelector('.speaking .fish-line');
           if(i===0) {
-            assert.equal(await p.locator('.pet,.show-pet').count(),0);
+            assert(await p.locator('.surface > .pet').isHidden());
+            assert.equal(await p.locator('.window .pet,.show-pet').count(),0);
             await p.waitForSelector('.slide-bubble');
             await p.waitForTimeout(480);await snap('study');
             assert.match(await p.innerText('.fish-line'),/三道大题/);

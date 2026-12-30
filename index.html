@@ -17,6 +17,9 @@
   <script defer src="desktop.js"></script>
   <script defer src="debug.js"></script>
   <script defer src="keyboard.js"></script>
+  <script defer src="vendor/mochi2d/mochi2d.js"></script>
+  <script defer src="assets/live2d/small.js"></script>
+  <script defer src="pet.js"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -31,6 +34,7 @@
     <main id="desktop">
       <section class="surface" aria-label="电脑桌面">
         <div class="wall" aria-hidden="true"></div>
+        <button class="pet" type="button" aria-label="和小肥鱼互动" disabled><canvas></canvas></button>
         <nav class="apps" aria-label="桌面应用"></nav>
       </section>
       <footer>

@@ -163,8 +163,20 @@
     return { group: +path.dataset.flow, parts, xy };
   }
 
+  // 直接打开 index.html 时，浏览器会限制 fetch 本地 SVG。用普通脚本按需载入同一份画稿。
+  function loadArtwork() {
+    const script = document.createElement('script');
+    script.src = 'assets/tank-art.js';
+    return new Promise((resolve, reject) => {
+      script.onload = () => resolve(script.artwork);
+      script.onerror = () => reject(new Error('无法读取鱼缸画稿'));
+      document.head.append(script);
+    }).finally(() => script.remove());
+  }
+
   class FishTank extends HTMLElement {
-    time = 0;
+    // 从眯眼微笑前一秒开始，首次进入就能看到招呼动作。
+    time = 6.5;
     touched = -Infinity;
     count = 0;
     x = 0;
@@ -188,12 +200,10 @@
       this.loading = true;
       this.setAttribute('aria-busy', 'true');
       try {
-        const response = await fetch('assets/tank.svg');
-        if (!response.ok) throw Error(response.status);
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('aria-label', '和大肥鱼互动');
-        button.innerHTML = await response.text();
+        button.innerHTML = await loadArtwork();
         const art = button.querySelector('svg');
         // 绘制顺序取决于发束之间的遮挡，不能用它推算发束编号。
         const locks = [...art.querySelectorAll('[data-flow]')];
@@ -213,10 +223,11 @@
         if (this.isConnected) this.start();
       } catch (error) {
         console.warn('鱼缸动画加载失败', error);
-        const still = new Image();
-        still.src = 'assets/tank.svg';
-        still.alt = '大肥鱼在海底咖啡馆等你';
-        this.replaceChildren(still);
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.textContent = '鱼缸加载失败，点击重试';
+        retry.onclick = () => this.load();
+        this.replaceChildren(retry);
       } finally {
         this.loading = false;
         this.removeAttribute('aria-busy');

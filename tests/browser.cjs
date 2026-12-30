@@ -2,6 +2,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const {pathToFileURL}=require('node:url');
 const url='http://127.0.0.1:17361/index.html';
 async function test(channel) {
   const chrome=process.env.CHROME_PATH || 'D:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -27,6 +28,17 @@ async function test(channel) {
       await fullscreen();
     }
     const contact=i=>click('[data-contact="'+i+'"]');
+    async function tankMotion() {
+      await show('fish-tank svg');
+      assert(await $('.surface > .pet').isHidden());
+      assert.equal(await $('.window .pet,fish-tank canvas').count(),0);
+      const still=await p.evaluate(()=>['lock14','torso','fish'].map(id=>{
+        const attr=id==='lock14'?'d':'transform';
+        return [id,attr,document.getElementById(id).getAttribute(attr)];
+      }));
+      await p.waitForFunction(frame=>frame.every(([id,attr,value])=>
+        document.getElementById(id).getAttribute(attr)!==value),still);
+    }
     const action=i=>click('[data-action="'+i+'"]');
     const snap=name=>p.screenshot({animations:'disabled',path:path.join(process.env.TEMP,name+'.png')});
     const read=()=>p.evaluate(()=>JSON.parse(localStorage.getItem(slot)).game);
@@ -267,13 +279,12 @@ async function test(channel) {
         return Math.abs(view.height*matrix.d-box.height)<1 && view.width*matrix.a>box.width &&
           Math.abs(matrix.e+view.width*matrix.a/2-box.left-box.width/2)<1;
       }));
-      const lock=await $('#lock14').getAttribute('d');
-      await p.waitForFunction(d=>document.querySelector('#lock14').getAttribute('d')!==d,lock);
+      await tankMotion();
       await click('fish-tank button');
       await show('.tank-line');
       await click('.close');
       assert(!await scene.evaluate(el=>el.isConnected));
-      assert.equal(await $('.pet').count(),0);
+      await show('.surface > .pet:enabled');
       assert(await $('.tank-info').isHidden());
       await app(2);
       assert(await scene.evaluate(el=>el.isConnected));
@@ -312,6 +323,16 @@ async function test(channel) {
       console.log('PASS debug costs, retry, Token usage, 3021, jump/restore and isolated saves');
     }
     try {
+      await p.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
+      await show('.surface > .pet:enabled');
+      const canvas=await $('.pet canvas').elementHandle();
+      await app(2);
+      await tankMotion();
+      await click('.close');
+      assert(await canvas.isVisible());
+      await app(2);
+      await tankMotion();
+      console.log('PASS local file tank animation and reopen');
       await p.goto(url);
       await p.evaluate(keys=>keys.forEach(k=>localStorage.setItem(k,'legacy')),legacy);
       await p.reload();
