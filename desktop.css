@@ -28,10 +28,6 @@ svg,i[data-icon] { width:1.3em; height:1.3em; display:block; flex:none }
 #desktop { background:var(--panel); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:1fr var(--bar); overflow:hidden }
 .surface { position:relative; isolation:isolate; min-height:0 }
 .wall { position:absolute; inset:0; pointer-events:none; z-index:-1; background:var(--wall) 50% bottom/cover no-repeat }
-.pet { position:absolute; right:16.7rem; bottom:0; width:17rem; height:21rem; border-radius:38% }
-.pet::before { content:""; position:absolute; bottom:.93rem; left:29%; width:42%; height:.95rem; background:radial-gradient(ellipse,#18366659,transparent 70%) }
-.pet canvas { position:relative; display:block; width:100%; height:100%; pointer-events:none }
-.pet:disabled { visibility:hidden }
 .apps { position:absolute; top:3%; left:var(--edge); display:flex; flex-direction:column; gap:.7rem }
 .shortcut { display:grid; justify-items:center; align-content:center; width:6.1rem; font-size:.81rem; gap:.34rem; border-radius:.38rem; padding:.42rem 0 }
 .apps .shortcut { color:white; text-shadow:0 1px 3px #0b3870,0 1px 6px #13376080 }
@@ -44,13 +40,16 @@ svg,i[data-icon] { width:1.3em; height:1.3em; display:block; flex:none }
   min-width:1.5em; font:700 .66rem/1.5 var(--font); text-shadow:none;
 }
 .shortcut:hover .art { transform:translateY(-.25rem) scale(1.07) }
-.stats,#launchers,dialog {
+.stats,.tank-info,#launchers,dialog {
   color:var(--ink); border-radius:var(--radius); border:1px solid #ffffffc9;
   background:var(--glass); backdrop-filter:blur(26px) saturate(135%); box-shadow:var(--shadow)
 }
 @keyframes rise { from { margin-bottom:-.5rem; opacity:0 } }
-.stats {
+.sidebar {
   position:absolute; bottom:calc(var(--bar) + 1.25rem); right:1.15rem; z-index:3; width:14.9rem;
+  display:grid; gap:1rem
+}
+.stats,.tank-info {
   padding:1.15rem; display:grid; gap:.92rem; font-size:.92rem; border-radius:1.1rem
 }
 .stat { display:grid; grid-template-columns:1.45rem 1fr auto; align-items:center; gap:.32rem; font-weight:500 }
@@ -129,9 +128,9 @@ header button:hover { background:var(--faint) }
 header .close:hover { color:white; background:#da4047 }
 header .close svg { width:1.15rem; height:1.15rem }
 .content { min-height:0; overflow:auto; font-size:.91rem }
-.content:has(>.chat,>.stories,>.tank) { margin-right:17.2rem; border-right:var(--border); background:white }
+.content:has(>.chat,>.stories,>fish-tank) { margin-right:17.2rem; border-right:var(--border); background:white }
 .window { background:linear-gradient(140deg,#fafdff 65%,#dcecff) }
-.chat,.tank { display:grid; height:100% }
+.chat { display:grid; height:100% }
 .chat nav { background:#eff5fc; border-right:var(--border) }
 .chat nav button { width:100%; text-align:left; border-radius:var(--radius) }
 .chat .selected { background:#dceaff; color:#1855ba; font-weight:600 }
@@ -149,13 +148,20 @@ input::placeholder { color:inherit; opacity:.6 }
 .stories .activity { flex:1; align-content:space-between }
 .stories+p { text-align:center }
 small { font-size:.83em; opacity:.84 }
-.tank { grid-template-columns:48% 1fr }
-.portrait { position:relative; overflow:hidden; background:#8bdcf9 url(assets/tank.svg) center bottom/cover no-repeat; margin:1rem 0 1rem 1rem; border-radius:var(--radius) }
-.portrait .pet { inset:0; margin:auto; height:100%; width:auto; max-width:100%; aspect-ratio:17/21 }
-.portrait .pet::before { bottom:4.4%; height:4.5% }
-.tank article { align-self:center }
-.tank p { margin:.4rem 0 1.4rem }
-.tank article button { margin-top:1em }
+.content:has(>fish-tank) { overflow:hidden }
+fish-tank { position:relative; display:block; height:100%; overflow:hidden; background:linear-gradient(#b6eeff,#5288d8) }
+fish-tank button,fish-tank svg,fish-tank img { display:block; width:100%; height:100%; object-fit:cover }
+fish-tank button:not(:disabled):active { transform:none }
+fish-tank button:focus-visible { outline-offset:-3px }
+fish-tank svg { pointer-events:none }
+fish-tank :is(#head,#arm,#torso,#whales,#baby,#bangs) { will-change:transform }
+.tank-line {
+  position:absolute; bottom:6%; left:50%; transform:translateX(-50%); pointer-events:none;
+  white-space:nowrap; padding:.68rem 1.5rem; border-radius:2rem; background:#f8fffff2;
+  font-size:1rem; color:#123f76; border:var(--border); box-shadow:var(--shadow)
+}
+.tank-line:empty { display:none }
+.companion p { margin-top:.3rem; font-size:.91em; color:#527096 }
 dialog { background:#fbfdff; padding:1.8rem; width:25rem }
 dialog::backdrop { background:transparent }
 dialog p { margin:1em 0 2em; line-height:1.75 }

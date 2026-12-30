@@ -13,10 +13,10 @@
   <script defer src="settings.js"></script>
   <script defer src="engine.js"></script>
   <script defer src="calendar.js"></script>
+  <script defer src="tank.js"></script>
   <script defer src="desktop.js"></script>
   <script defer src="debug.js"></script>
   <script defer src="keyboard.js"></script>
-  <script type="module" src="pet.js"></script>
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
@@ -31,7 +31,6 @@
     <main id="desktop">
       <section class="surface" aria-label="电脑桌面">
         <div class="wall" aria-hidden="true"></div>
-        <button class="pet" type="button" aria-label="和小肥鱼互动" disabled><canvas></canvas></button>
         <nav class="apps" aria-label="桌面应用"></nav>
       </section>
       <footer>
@@ -55,7 +54,17 @@
         </header>
         <div class="content"></div>
       </section>
-      <section class="stats" aria-label="我的属性"></section>
+      <aside class="sidebar">
+        <section class="tank-info" aria-label="鱼缸信息" hidden>
+          <div class="companion"><h2></h2><p></p></div>
+          <section class="usage"><b>Token 用量</b>
+            <div>本周 <strong data-usage="week"></strong></div>
+            <div>本学期 <strong data-usage="term"></strong></div>
+          </section>
+          <button class="primary" data-fish-chat>在 Qtalk 聊天</button>
+        </section>
+        <section class="stats" aria-label="我的属性"></section>
+      </aside>
       <div class="notice" role="status" hidden></div>
     </main>
     <div class="base" aria-hidden="true">

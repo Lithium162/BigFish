@@ -137,7 +137,7 @@ html:has(#debug):not(.fold) .content { font-size:1.06rem }
 .week-grid .receipt span { text-align:left }
 .week-grid .receipt small { display:none }
 
-.usage { display:grid; grid-template-columns:1fr 1fr; gap:.6em; margin-top:1.2em; border-top:var(--border); padding-top:1em }
+.usage { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6em; border-top:var(--border); padding-top:1em }
 .usage b { grid-column:1/-1 }
 .usage div { padding:.65em .9em; border-radius:var(--radius); background:var(--faint); font-size:.92em }
 .usage strong { display:block; color:var(--accent); font-size:1.45em; overflow-wrap:anywhere }
@@ -163,17 +163,13 @@ html:has(#debug):not(.fold) .content { font-size:1.06rem }
 .illustration { position:relative; background:#c4e4ff }
 .illustration img { position:absolute; width:100%; height:100%; object-fit:cover }
 .illustration h2 { position:absolute; top:1rem; left:1rem; padding:.38rem .9rem; border-radius:.7rem; font-size:1.03rem; color:white; background:#172e59db }
-.run-story { display:flex; align-items:center; gap:1rem; background:linear-gradient(110deg,#e4f4ff,#fff); padding:0 1.5rem 0 .6rem }
-.show-pet { width:8.4rem; flex:none; position:relative; height:100% }
-.show-pet .pet { inset:auto 0 0; margin:auto; height:9.1rem; width:7.37rem; pointer-events:none }
-.show-pet .pet::before { bottom:.3rem; height:.42rem }
+.run-story { display:flex; align-items:center; gap:1rem; background:linear-gradient(110deg,#e4f4ff,#fff); padding:0 1.5rem }
 .narration { flex:1; line-height:1.6; font-size:1.13rem }
 .fish-line { margin-top:.35rem; opacity:0; transform:translateY(.4rem); transition:.2s }
 .fish-line b { margin-right:.55rem; color:var(--accent) }
 .narration:has(.fish-line) p { font-size:.95rem; color:#587093 }
+.slide-bubble { width:4.25rem; height:auto; opacity:0; transform:translateY(.3rem); transition:.25s }
 .speaking .fish-line,.speaking .slide-bubble { opacity:1; transform:none }
-.show-pet .slide-bubble { position:absolute; width:4.25rem; height:auto; top:-.9rem; left:-.6rem; z-index:1; opacity:0; transform:translateY(.3rem); transition:.25s }
-.speaking .show-pet .slide-bubble { opacity:1; transform:none }
 .run-actions { display:flex; align-items:center; flex-direction:column; gap:5rem; padding-top:.5rem }
 .run-actions [data-skip-show] { display:flex; align-items:center; gap:.35rem; font-size:1.14rem; align-self:flex-start; padding:.5rem .9rem; color:var(--accent); border-radius:.5rem }
 .run-actions [data-skip-show]:enabled:hover { background:#dcecff }

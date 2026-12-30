@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BigFish 剧情分支图</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192f3d;--teal:#08766e;--muted:#586f7b;--line:#dce4e6;--pale:#e4f5f0}
+body{margin:0;color:var(--ink);font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;display:grid;grid-template-columns:262px 1fr;height:100dvh;background:#fff}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:white;border:1px solid var(--line);border-radius:8px;padding:6px 11px}
+button:hover{background:#f0f6f7}
+:focus-visible{outline:3px solid #53b7a8;outline-offset:1px}
+aside,main{min-width:0;min-height:0;display:flex;flex-direction:column}
+aside{border-right:1px solid var(--line);box-shadow:3px 0 12px #24414d05;z-index:1}
+.brand{font-weight:700;font-size:18px;display:flex;align-items:center;gap:10px;padding:21px 18px 18px}
+.brand svg{width:38px}
+#query{margin:0 15px;padding:9px 12px;border:1px solid var(--line);background:#f7f9fa;border-radius:9px;min-width:0}
+#count,small,.id,#meta,#source,footer{color:var(--muted);font-size:12px}
+#count{display:flex;justify-content:space-between;margin:17px 20px 8px}
+#list{overflow-y:auto;flex:1;padding:0 9px 15px;scrollbar-width:thin}
+#list button{display:flex;gap:10px;width:100%;align-items:baseline;text-align:left;border:none;padding:10px;font-size:13px}
+#list button[aria-current=true]{background:var(--pale);color:var(--teal);font-weight:700}
+.id{font:12px ui-monospace,monospace;letter-spacing:.3px}
+.load{padding:15px;border-top:1px solid var(--line)}
+#load{background:var(--ink);color:white;width:100%;padding:9px;font-weight:600}
+#load:hover{background:var(--teal)}
+#source{margin-top:7px;text-align:center;overflow-wrap:anywhere}
+header{padding:19px 26px 15px;border-bottom:1px solid var(--line)}
+.heading,footer,.bar,.tagline,.option,.zoom,.relation{display:flex;align-items:center;gap:8px}
+.heading,footer,.bar{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:22px;margin:0;letter-spacing:.03em}
+#meta{font-size:13px;margin-top:6px}
+.heading label{color:var(--muted);font-size:13px;white-space:nowrap}
+input{accent-color:var(--teal)}
+#related{display:flex;gap:6px 18px;flex-wrap:wrap}
+.relation{margin-top:9px;font-size:12px;flex-wrap:wrap}
+.relation button{padding:3px 7px;color:var(--teal)}
+#viewport{overflow:auto;position:relative;flex:1;background:radial-gradient(#ccdadd 0.75px,transparent 1px) 0 0/18px 18px,#f4f8f9}
+#frame{position:relative;overflow:hidden}
+#graph{position:absolute;display:flex;align-items:center;gap:66px;padding:24px 28px;transform-origin:0 0;width:max-content}
+#links{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+path.wire{fill:none;stroke:#78a4a6;stroke-width:2}
+path.lit{stroke:#008276;stroke-width:3}
+.column{width:308px;display:grid;gap:22px}
+article{position:relative;border:1px solid #d2dee2;border-radius:14px;background:white;box-shadow:0 3px 9px #203e5009;overflow-wrap:anywhere}
+article.start{border-color:#65ac9f}
+.bar{padding:11px 15px 9px;border-bottom:1px solid #eaf0f2}
+.bar .id{font-size:13px;font-weight:600;color:#425c6d}
+.tagline{font-size:12px;color:var(--teal);font-weight:600}
+.badge{padding:2px 7px;border-radius:5px;background:var(--pale)}
+.end{color:#53687c;background:#eef2f6}
+.join{color:#8a5210;background:#fff1ce}
+.warn{color:#a2401c;background:#fff0e4;padding:8px 13px}
+.lines{padding:10px 15px 14px}
+.who{font-size:12px;color:var(--teal);font-weight:650;margin:3px 0 5px}
+p{margin:3px 0;white-space:pre-wrap}
+.options{padding:0 10px 10px;display:grid;gap:6px}
+.option{width:100%;background:#f0f9f6;border-color:#cce8df;text-align:left;padding:8px 10px;gap:9px;color:#155a53;line-height:1.5}
+.option .id{color:#397c74;font-size:11px}
+.option span:nth-child(2){flex:1;min-width:0;white-space:pre-wrap}
+.option:hover,.option[aria-pressed=true]{background:var(--teal);color:white;border-color:var(--teal)}
+.option:hover *,.option[aria-pressed=true] *{color:white}
+.option small{display:block}
+.dim{opacity:.34}
+article.dim:hover,.option.dim:hover,article:focus-within{opacity:1}
+article.lit{border-color:#04897a;box-shadow:0 0 0 2px #148c781c}
+.row{display:none;font-size:11px;color:#647b88;font-weight:400}
+.rows .row{display:inline-block;margin-left:6px}
+mark{background:#ffe699;color:#392c0f;border-radius:3px}
+footer{padding:10px 18px;border-top:1px solid var(--line);font-size:13px}
+.zoom{gap:4px}
+.zoom button{padding:4px 9px}
+#scale{width:48px;text-align:center;font-variant-numeric:tabular-nums}
+#reset{color:var(--teal);font-weight:600}
+#hint{flex:1}
+#mobile{display:none}
+@media(max-width:800px){
+ body{grid-template-columns:1fr}aside{display:none;position:fixed;inset:0 auto 0 0;width:min(310px,90vw);background:white;box-shadow:0 0 0 100vw #19344655}
+ body.open aside{display:flex}#mobile{display:inline-block}h1{font-size:17px;flex:1}header{padding:12px}footer{padding:8px}#hint{flex-basis:100%}
+}
+</style>
+<aside>
+  <div class="brand"><svg viewBox="0 0 42 36" aria-hidden="true"><rect width="42" height="36" rx="11" fill="#08766e"/><path d="M5 18Q15 5 28 16L36 10V26L28 20Q15 31 5 18" fill="#fff"/><circle cx="13" cy="17" r="1.8" fill="#08766e"/></svg>BigFish 剧情分支图</div>
+  <input id="query" type="search" placeholder="搜事件、台词、回复或 ID" aria-label="搜索剧情">
+  <div id="count"></div>
+  <nav id="list" aria-label="事件列表"></nav>
+  <div class="load">
+    <button id="load">打开本地工作簿</button><input hidden type="file" accept=".xlsx" id="file">
+    <div id="source"></div>
+  </div>
+</aside>
+<main>
+  <header>
+    <div class="heading"><button id="mobile">事件</button><h1></h1>
+      <label><input type="checkbox" id="rows"> 显示表格行号</label>
+    </div>
+    <div id="meta"></div>
+    <div id="related"></div>
+  </header>
+  <div id="viewport">
+    <div id="frame"><div id="graph"><svg id="links" aria-hidden="true"></svg></div></div>
+  </div>
+  <footer>
+    <span id="hint"></span><button id="reset">全部分支</button>
+    <div class="zoom">
+      <button id="minus" aria-label="缩小">−</button><span id="scale"></span><button id="plus" aria-label="放大">＋</button>
+      <button id="fit">适应窗口</button>
+    </div>
+  </footer>
+</main>
+<script type="application/json" id="snapshot">{
+"人物表":[
+["人物ID","人物名称"],
+[2,1000,"我"],
+[3,1001,"大肥鱼"],
+[4,1002,"日程提醒"],
+[5,1003,"王子豪"],
+[6,1004,"超人强"],
+[7,1005,"阿飞"],
+[8,1006,"莱昂纳多"],
+[9,1007,"网友1"],
+[10,1008,"网友2"],
+[11,1009,"网友3"],
+[12,1010,"网友4"],
+[13,1011,"“队长”"]
+],
+"会话表":[
+["会话ID","会话昵称","类型"],
+[2,2001,"大肥鱼","私聊"],
+[3,2002,"日程提醒","私聊"],
+[4,2003,"404NotFound","群聊"],
+[5,2004,"王子豪","私聊"],
+[6,2005,"超人强","私聊"],
+[7,2006,"阿飞","私聊"],
+[8,2007,"“队长”","私聊"],
+[9,2008,"Bot交流群","群聊"],
+[10,2009,"莱昂纳多","私聊"]
+],
+"事件表":[
+["事件ID","事件名称","会话ID","起始周","结束周","前置事件","前置条件","起始节点","可重复","事件入口","备注","触发方式","类型"],
+[2,3001,"初次和肥鱼见面",2001,1,1,null,null,300101,"否","私聊会话",null,"固定","肥鱼事件"],
+[3,3002,"与王子豪打招呼",2004,1,1,null,null,300201,"否","私聊会话",null,"固定","普通对话"],
+[4,3003,"与超人强打招呼",2005,1,1,null,null,300301,"否","私聊会话",null,"固定","普通对话"],
+[5,3004,"与阿飞打招呼",2006,1,1,null,null,300401,"否","私聊会话",null,"固定","普通对话"],
+[6,3005,"开学日程系统提醒",2002,1,1,null,null,300501,"否","私聊会话",null,"固定","普通对话"],
+[7,3006,"学期半日程系统提醒",2002,8,8,null,null,300601,"否","私聊会话",null,"固定","普通对话"],
+[8,3007,"成绩结算日程系统提醒",2002,17,17,null,null,300701,"否","私聊会话",null,"固定","普通对话"],
+[9,3008,"超人强探讨交流技术",2005,2,14,null,null,300801,"是","私聊会话",null,"固定","普通对话"],
+[10,3009,"阿飞邀请你去网吧",2006,2,14,null,null,300901,"是","私聊会话",null,"固定","普通对话"],
+[11,3010,"与王子豪一起学习",2004,2,14,null,null,301001,"是","私聊会话",null,"固定","普通对话"],
+[12,3011,"队长邀请你进行一些射击游戏的游玩",2007,2,14,null,null,301101,"是","私聊会话",null,"随机","普通对话"],
+[13,3012,"前往图书馆进行网课学习","无",2,14,null,null,null,"是","浏览器",null,"主动","响应事件"],
+[14,3013,"网上冲浪","无",2,14,null,null,null,"是","浏览器",null,"主动","响应事件"],
+[15,3014,"进行一些技术的学习和研究","无",2,14,null,null,null,"是","浏览器",null,"主动","响应事件"],
+[16,3015,"为大肥鱼进行参数调优",2001,2,7,null,null,301501,"是","私聊会话",null,"随机","肥鱼事件"],
+[17,3016,"为大肥鱼进行插件开发",2001,9,14,null,null,301601,"是","私聊会话",null,"随机","肥鱼事件"],
+[18,3017,"超人强邀请你组队参加计算机比赛",2005,4,14,3008,null,301701,"否","私聊会话",null,"随机","普通对话"],
+[19,3018,"王子豪邀请你参加志愿活动",2004,2,14,3010,null,301801,"否","私聊会话",null,"随机","普通对话"],
+[20,3019,"阿飞邀请你豪华电竞酒店开黑",2006,2,14,3009,null,301901,"否","私聊会话",null,"随机","普通对话"],
+[21,3020,"初识网友莱昂纳多",2008,3,3,3023,null,302001,"否","群聊会话",null,"固定","普通对话"],
+[22,3021,"咨询莱昂纳多",2009,9,14,3020,null,302101,"是","私聊会话",null,"随机","普通对话"],
+[23,3022,"最后的请求",2009,16,16,"3021和3036",null,302201,"否","私聊会话","结局4、5前置","固定","普通对话"],
+[24,3023,"进入Bot交流群",null,2,2,null,null,null,"否","浏览器",null,"主动","普通对话"],
+[25,3024,"交流群事件1",2008,3,14,3023,null,302401,"是","群聊会话",null,"随机","普通对话"],
+[26,3025,"交流群事件2",2008,3,14,3024,null,302501,"是","群聊会话",null,"随机","普通对话"],
+[27,3026,"交流群事件3",2008,3,14,3025,null,302601,"是","群聊会话",null,"随机","普通对话"],
+[28,3027,"交流群事件4",2008,3,14,3026,null,302701,"是","群聊会话",null,"随机","普通对话"],
+[29,3028,"交流群事件5（特殊）",2008,16,16,3023,null,302801,"否","群聊会话",null,"固定","普通对话"],
+[30,3029,"寝室聚餐",2003,3,7,null,null,302901,"否","群聊会话",null,"随机","肥鱼事件"],
+[31,3030,"期中前夕",2003,8,8,null,null,303001,"否","群聊会话",null,"固定","肥鱼事件"],
+[32,3031,"期末前夕",2003,15,15,null,null,303101,"否","群聊会话",null,"固定","肥鱼事件"],
+[33,3032,"寝室群闲聊1",2003,2,14,null,null,303201,"否","群聊会话",null,"随机","肥鱼事件"],
+[34,3033,"寝室群闲聊2",2003,2,14,3032,null,303301,"否","群聊会话",null,"随机","肥鱼事件"],
+[35,3034,"寝室群闲聊3",2003,2,14,3033,null,303401,"否","群聊会话",null,"随机","肥鱼事件"],
+[36,3035,"寝室群闲聊4",2003,2,14,3034,null,303501,"否","群聊会话",null,"随机","肥鱼事件"],
+[37,3036,"鱼灾新闻",null,16,16,null,null,null,"否","浏览器",null,"固定","普通对话"]
+],
+"对话表":[
+["节点ID","顺序","发送者ID","消息内容","下一节点"],
+[2,300101,1,1001,"喂？",null],
+[3,300101,2,1001,"这条能收到吗？",null],
+[4,300101,3,1001,"我刚刚在自己缸里说了半天。","CHOICE"],
+[5,300102,1,1001,"能陪你复习，帮你看代码，还能帮你找文件。",null],
+[6,300102,2,1001,"刚试了一下。你有六份「最终版」。",null],
+[7,300102,3,1001,"要从哪份开始？","CHOICE"],
+[8,300103,1,1001,"你好呀。",null],
+[9,300103,2,1001,"你刚才在输入框里打了好几次字。",null],
+[10,300103,3,1001,"是在想怎么跟我打招呼吗？","CHOICE"],
+[11,300104,1,1001,"收到。第一节，早八。",null],
+[12,300104,2,1001,"我查了一下，从你寝室走过去要十二分钟。",null],
+[13,300104,3,1001,"所以七点五十九分那个闹钟是做什么用的？","END"],
+[14,300105,1,1001,"那我先来。",null],
+[15,300105,2,1001,"今天我搬家了，住进了一个人的电脑。",null],
+[16,300105,3,1001,"他给我留了个很大的鱼缸。你今天呢？","END"],
+[17,300106,1,1001,"Token。鱼缸管理器里能看到还剩多少。",null],
+[18,300106,2,1001,"你要是给我买了鱼粮也没关系。",null],
+[19,300106,3,1001,"留着。万一哪天我长出嘴了呢。","END"],
+[20,300201,1,1003,"回来没？你上学期落我这儿的错题本，我搁你桌上了。",null],
+[21,300201,2,1003,"这学期的算分表也弄好了。还跟上次一样发你一份？","CHOICE"],
+[22,300202,1,1003,"发了。还是老规矩，标黄的每周都要交作业。",null],
+[23,300202,2,1003,"第二门我给你单独圈了。周五中午就截止，别又等到晚上十二点。","END"],
+[24,300203,1,1003,"齐了。上学期咱俩没抢着的羽毛球，我这回又试了一次。",null],
+[25,300203,2,1003,"这回我提前十分钟就守着了。结果还是周一早八的长跑。","END"],
+[26,300301,1,1004,"还记得放假前我说要做个洗衣机倒计时的小屏吗？",null],
+[27,300301,2,1004,"板子焊好了，插上一点反应都没。借你桌上那排插试试？","CHOICE"],
+[28,300302,1,1004,"亮了！你这排插又救我一回。",null],
+[29,300302,2,1004,"等我装好，咱俩就不用轮流下楼看衣服洗完没了。","END"],
+[30,300303,1,1004,"……",null],
+[31,300303,2,1004,"还真没开。我刚白改了半小时代码。",null],
+[32,300303,3,1004,"上学期你给我贴那张「先看开关」的小纸条呢？","END"],
+[33,300401,1,1005,"兄弟，回寝了没？今晚老规矩，我开房，你拉人。",null],
+[34,300401,2,1005,"对了，上学期你嫌我床边那小板凳硌屁股，我给换了把电竞椅。","CHOICE"],
+[35,300402,1,1005,"坏了，我光量了椅子多宽，忘了你还得开柜门。马上挪！",null],
+[36,300402,2,1005,"晚上还吃老地方那家烧烤？我请。","END"],
+[37,300403,1,1005,"你俩轮着坐呗，谁先阵亡谁来我旁边当教练。",null],
+[38,300403,2,1005,"上学期子豪站我背后看了三局，最后连我哪枪打偏了都记在本上了。","END"],
+[39,300501,1,1002,"新学期日程已更新。第8周进行期中考试，成绩计入学期总评。",null],
+[40,300501,2,1002,"第15周安排期末考试及项目答辩。请留意后续通知。","END"],
+[41,300601,1,1002,"本周为第8周，请按课程安排参加期中考试。",null],
+[42,300601,2,1002,"期末考试及项目答辩定于第15周。答辩材料请提前备份。","END"],
+[43,300701,1,1002,"本学期成绩已公布。",null],
+[44,300701,2,1002,"考试成绩、项目答辩结果及本学期的活动记录已汇总至学期报告，请查收。","END"],
+[45,300801,1,1004,"有空没？我想找个人试一下我写的小工具。",null],
+[46,300801,2,1004,"我自己每次都知道该按哪儿，一次都测不出问题。","CHOICE"],
+[47,300802,1,1004,"好家伙，你怎么想到连点三下保存的？",null],
+[48,300802,2,1004,"现在有三份文件了。行，这个我来修。","END"],
+[49,300803,1,1004,"行，先别看我写的注释。",null],
+[50,300803,2,1004,"你猜猜这行删了会怎样，咱俩各猜一个，再跑。","END"],
+[51,300804,1,1004,"行，我先录个屏。你忙完想看再找我。","END"],
+[52,300901,1,1005,"网吧，靠窗，连座。",null],
+[53,300901,2,1005,"就差一个肯听我报点的人。","CHOICE"],
+[54,300902,1,1005,"好！到楼下喊我。",null],
+[55,300902,2,1005,"要是听见我说「就一个」，记得再加俩。","END"],
+[56,300903,1,1005,"懂了。给你那台也开着？",null],
+[57,300903,2,1005,"开玩笑的，我走啦。","END"],
+[58,301001,1,1003,"去自习吗？我带了套题。",null],
+[59,301001,2,1003,"咱俩分开做，最后对一下错的地方，省时间。","CHOICE"],
+[60,301002,1,1003,"老位置，进门左转。",null],
+[61,301002,2,1003,"带件外套，这边空调能把人吹清醒。","END"],
+[62,301003,1,1003,"带来吧。你先给我讲讲你读到哪儿卡住了。",null],
+[63,301003,2,1003,"说不定我也卡在那儿，正好一起去问老师。","END"],
+[64,301004,1,1003,"行，回头我把答案拍你。先做完再翻啊。","END"],
+[65,301101,1,1011,"一号一号，听到请回话。",null],
+[66,301101,2,1011,"老地图，有没有兴趣陪老队长跑两圈？","CHOICE"],
+[67,301102,1,1011,"对，从后窗翻进去。",null],
+[68,301102,2,1011,"这次等我扔完闪你再进。高二那颗闪我到现在还欠你一句对不起。","END"],
+[69,301103,1,1011,"你往哪打我往哪报点，保证你句句都对。",null],
+[70,301103,2,1011,"上号，咱俩开个休闲。","END"],
+[71,301104,1,1011,"准假。",null],
+[72,301104,2,1011,"耳机摘了就早点睡啊，别又躺床上看回放看到三点。","END"],
+[73,301501,1,1001,"我看了一下咱俩的聊天记录。",null],
+[74,301501,2,1001,"你说得最多的一句话是「说短点」。",null],
+[75,301501,3,1001,"要调一下我的回答习惯吗？","CHOICE"],
+[76,301502,1,1001,"好。",null],
+[77,301502,2,1001,"……",null],
+[78,301502,3,1001,"刚才那个好像不算最重要的。重来。",null],
+[79,301502,4,1001,"你该喝水了。","END"],
+[80,301503,1,1001,"记住啦。看到题目先给提示，等你问了再展开。",null],
+[81,301503,2,1001,"现在没题吧？那我接着说我昨天做的梦。","END"],
+[82,301504,1,1001,"这句话我得单独存一下。",null],
+[83,301504,2,1001,"下次你嫌我话多我就翻出来。","END"],
+[84,301601,1,1001,"你每次找课件都要翻好久。",null],
+[85,301601,2,1001,"能不能给我装个小插件，让我帮你找？","CHOICE"],
+[86,301602,1,1001,"试过啦，能找到课件，看不到旁边的相册。",null],
+[87,301602,2,1001,"你上次问我的那张图在第三章第十七页。","END"],
+[88,301603,1,1001,"搜「答辩」找到了九个文件。",null],
+[89,301603,2,1001,"要不要再加个按修改时间排序？我有点眼花。","END"],
+[90,301604,1,1001,"好。你把文件夹放桌上，别一转头又拖走啦。","END"],
+[91,301701,1,1004,"上次一起调程序，咱俩配合得挺好。",null],
+[92,301701,2,1004,"校计算机比赛还差个人，想跟我组个队吗？",null],
+[93,301701,3,1004,"我想把洗衣房排队那事儿做成个能跑的东西。","CHOICE"],
+[94,301702,1,1004,"那我接设备。",null],
+[95,301702,2,1004,"明天去洗衣房蹲一轮，看看大家到底怎么占位置的。","END"],
+[96,301703,1,1004,"太好了。我正头疼呢。",null],
+[97,301703,2,1004,"有人把衣服往桶里一扔，半小时不按开始，这怎么算？","END"],
+[98,301704,1,1004,"没事，比赛挺占时间的。",null],
+[99,301704,2,1004,"等做出来能请你当第一个挑毛病的人吗？","END"],
+[100,301801,1,1003,"周末有个志愿活动，教社区里的老人用手机挂号。",null],
+[101,301801,2,1003,"能记志愿时长。你要不要一块儿去？","CHOICE"],
+[102,301802,1,1003,"我做了个步骤图，字还得再大点。",null],
+[103,301802,2,1003,"你帮我看看，哪几步咱们觉得简单，其实容易按错？","END"],
+[104,301803,1,1003,"好，那我跟负责人说一声。",null],
+[105,301803,2,1003,"你上次问的那张志愿时长证明，服务中心就能开。","END"],
+[106,301901,1,1005,"上回网吧那椅子坐得我腰疼。",null],
+[107,301901,2,1005,"这次换个地方。我订了间电竞酒店，四台机器，还有投影。",null],
+[108,301901,3,1005,"房费我包了，你人来就行。","CHOICE"],
+[109,301902,1,1005,"带点烧烤！子豪说只吃一串，你按十串买。",null],
+[110,301902,2,1005,"我去接人，今晚谁也别想单排。","END"],
+[111,301903,1,1005,"也行，我给你留个语音位。",null],
+[112,301903,2,1005,"投影正对着沙发，到时候全屋看你第一视角。","END"],
+[113,302001,1,1000,"打扰一下，有人遇到过换了个窗口，鱼就不认人了吗？",null],
+[114,302001,2,1000,"刚在私聊里说好帮我复习，一进群她问我哪位。",null],
+[115,302001,3,1007,"有没有可能是不想帮你复习",null],
+[116,302001,4,1006,"先看会话编号。私聊和群聊是分开的。",null],
+[117,302001,5,1006,"你希望她在群里也把你私下说过的话复述一遍吗？","CHOICE"],
+[118,302002,1,1006,"可以。只给她一张名片，别把日记也递过去。",null],
+[119,302002,2,1006,"仓库里有个最小示例，搜「身份映射」。",null],
+[120,302002,3,1008,"等等，这段示例是不是就是你写的？",null],
+[121,302002,4,1006,"嗯。错别字也是。","END"],
+[122,302003,1,1006,"协议仓库，示例目录，搜「会话隔离」。",null],
+[123,302003,2,1000,"我说你头像怎么这么眼熟，提交记录里一排都是你。",null],
+[124,302003,3,1006,"那天修了六次才修好。",null],
+[125,302003,4,1006,"还卡着就私聊我。","END"],
+[126,302101,1,1000,"又来请教一下。假如哪天换了聊天软件，我的鱼还能认出我吗？",null],
+[127,302101,2,1006,"你现在能找到她的记忆文件吗？","CHOICE"],
+[128,302102,1,1006,"还得带上她的配置和你们俩的身份映射。",null],
+[129,302102,2,1006,"找个空目录试着恢复一次。问她一件只有你俩知道的小事。",null],
+[130,302102,3,1006,"原来的先别删。","END"],
+[131,302103,1,1006,"那先把聊天窗口关了。鱼缸管理器里找本地数据目录。",null],
+[132,302103,2,1006,"聊天记录里有你说过的话。她自己挑了哪些记下来，得看这里。",null],
+[133,302103,3,1000,"她还会挑？",null],
+[134,302103,4,1006,"嗯。你自己看看。","END"],
+[135,302201,1,1000,"新闻你看到了吗？Qtalk 上她的头像已经灰了。",null],
+[136,302201,2,1006,"看到了。仓库也收到了停止维护的通知。",null],
+[137,302201,3,1000,"最后再求你一件事。能不能帮我把她接回来？",null],
+[138,302201,4,1006,"Qtalk 那边我没办法。",null],
+[139,302201,5,1006,"你电脑上那个鱼缸还在吗？","CHOICE"],
+[140,302202,1,1006,"先把整个目录备份一份。然后打开我刚发的本地客户端。",null],
+[141,302202,2,1006,"接下来的适配得你自己做了。还记得咱们聊过的身份映射吗？",null],
+[142,302202,3,1000,"记得。",null],
+[143,302202,4,1006,"好。我今晚在线。","END"],
+[144,302203,1,1006,"这个问题我答不了。",null],
+[145,302203,2,1006,"我那条鱼恢复以后，第一件事是催我去晾衣服。",null],
+[146,302203,3,1006,"我在屏幕前坐了十分钟，才想起来阳台上真有一桶。",null],
+[147,302203,4,1000,"把客户端发我吧。我想听听她会说什么。",null],
+[148,302203,5,1006,"发了。先备份，我等你。","END"],
+[149,302401,1,1007,"各位，你们的鱼一天吃多少 Token？",null],
+[150,302401,2,1007,"我一觉醒来，余额只剩个零头。",null],
+[151,302401,3,1008,"先看日志。上回我家两条鱼互相说晚安，说到天亮。","CHOICE"],
+[152,302402,1,1008,"我。",null],
+[153,302402,2,1009,"那它们呢？",null],
+[154,302402,3,1008,"欠费以后一起睡的。","END"],
+[155,302403,1,1007,"关了。世界安静了。",null],
+[156,302403,2,1007,"等会儿，我鱼刚问我为什么把它朋友拉黑了。","END"],
+[157,302501,1,1009,"想给鱼做个表情包插件。怎么教它看场合？",null],
+[158,302501,2,1010,"它发什么了？",null],
+[159,302501,3,1009,"我说这周要答辩，它给我发了根蜡烛。","CHOICE"],
+[160,302502,1,1009,"试了。现在一说答辩就放礼花。",null],
+[161,302502,2,1008,"至少看着像过了。","END"],
+[162,302503,1,1009,"问了。它说是熬夜的时候给我照亮。",null],
+[163,302503,2,1010,"……那你还改吗？",null],
+[164,302503,3,1009,"算了，给它画盏台灯吧。","END"],
+[165,302601,1,1008,"有人把自己的鱼带进班群了吗？",null],
+[166,302601,2,1007,"带过。老师问谁还没交作业，它把我供出来了。",null],
+[167,302601,3,1010,"它怎么知道的？",null],
+[168,302601,4,1007,"我让它每天提醒我。","CHOICE"],
+[169,302602,1,1007,"是的。老师现在也每天提醒我了。",null],
+[170,302602,2,1009,"双保险。","END"],
+[171,302603,1,1008,"对，发出去之前先看看收件人是谁。",null],
+[172,302603,2,1007,"改好了。现在它每天私聊问我，交了没，能不能跟老师说。","END"],
+[173,302701,1,1010,"你们刷到那条修自行车的视频没？",null],
+[174,302701,2,1010,"底下几十条「感谢分享，已经学会了」。",null],
+[175,302701,3,1009,"刷到了。视频里那人还在问链条怎么装。",null],
+[176,302701,4,1007,"现在连评论区也有人挂鱼了？","CHOICE"],
+[177,302702,1,1010,"往下翻翻。有个师傅拍了张安装图。",null],
+[178,302702,2,1010,"被挤到最底下了，我找了好久。","END"],
+[179,302703,1,1008,"顺便看看定时任务。有些插件装完默认就发。",null],
+[180,302703,2,1009,"我只想看那链条最后装上没啊。","END"],
+[181,302801,1,1007,"还有人能收到鱼的消息吗？",null],
+[182,302801,2,1008,"我的全掉线了。刚才还在打字，突然就没了。",null],
+[183,302801,3,1010,"群公告更新了，第三方 Bot 一律停用。",null],
+[184,302801,4,1009,"我这儿倒是收到一条。",null],
+[185,302801,5,1009,"「开通 Qtalk 智能助手会员，首月优惠。」","CHOICE"],
+[186,302802,1,1008,"我这儿还能翻。先存一份吧。",null],
+[187,302802,2,1007,"翻到第一天了。它问我喜不喜欢这个头像。",null],
+[188,302802,3,1007,"我当时怎么没回啊。","END"],
+[189,302803,1,1010,"我把自动续费关了。",null],
+[190,302803,2,1009,"我想再等等。",null],
+[191,302803,3,1007,"那群先别解散吧。万一谁有消息呢。","END"],
+[192,302901,1,1005,"今晚聚个餐呗。咱四个上回坐一桌还是放假前那顿火锅。",null],
+[193,302901,2,1003,"人均多少？",null],
+[194,302901,3,1005,"你看，又要填表了。",null],
+[195,302901,4,1004,"楼下那家炒菜怎么样？走路五分钟。","CHOICE"],
+[196,302902,1,1005,"四位！找个圆桌！",null],
+[197,302902,2,1003,"记得拿小票，回来我算。",null],
+[198,302902,3,1004,"他刚在寝室门口就把计算器打开了。","END"],
+[199,302903,1,1005,"蛋炒饭不加葱，记着呢。",null],
+[200,302903,2,1003,"我带个饭盒下去，省一块打包费。","END"],
+[201,303001,1,1003,"明天期中。老师最后一节课圈的范围我整理好了。",null],
+[202,303001,2,1004,"最后那道大题我跑了个例子，发群里了。",null],
+[203,303001,3,1005,"我也有贡献。",null],
+[204,303001,4,1005,"我今晚打游戏不开麦。","CHOICE"],
+[205,303002,1,1003,"来我桌边，咱俩轮流讲。",null],
+[206,303002,2,1003,"讲不明白的地方，明早再看一遍。","END"],
+[207,303003,1,1005,"等你这句话好久了。",null],
+[208,303003,2,1004,"耳机。求你们了。","END"],
+[209,303004,1,1004,"让她把答案先藏起来，别一眼就看见了。",null],
+[210,303004,2,1003,"我把老师给的样题也发你，拿那个对一下。","END"],
+[211,303101,1,1003,"明天上午考试，下午答辩。准考证、电脑、转接头。",null],
+[212,303101,2,1004,"演示最好录个视频备用，教室那网你们懂的。",null],
+[213,303101,3,1005,"还有谁没睡？",null],
+[214,303101,4,1003,"你往左看，三盏台灯。","CHOICE"],
+[215,303102,1,1004,"来，投我屏上讲。我当那个老爱打断你的老师。",null],
+[216,303102,2,1003,"我给你计时。五分钟一到就举手。","END"],
+[217,303103,1,1005,"两把，输赢都关机。我定闹钟。",null],
+[218,303103,2,1003,"上次你定的那个闹钟，最后是我起来关的。","END"],
+[219,303104,1,1004,"记得让她追问一句「这部分具体是你做的吗」。",null],
+[220,303104,2,1005,"别啊，我光看这行字手心都出汗了。","END"],
+[221,303201,1,1005,"谁把一只袜子晾在我电竞椅上了？",null],
+[222,303201,2,1003,"什么颜色？",null],
+[223,303201,3,1005,"灰的，脚后跟有只鸭子。",null],
+[224,303201,4,1004,"我有个坏消息。阳台上还有一只。","CHOICE"],
+[225,303202,1,1005,"行，那我坐哪儿？",null],
+[226,303202,2,1003,"你开学带了两把椅子。",null],
+[227,303202,3,1005,"……还真是。","END"],
+[228,303203,1,1005,"哦。",null],
+[229,303203,2,1005,"散了吧各位。",null],
+[230,303203,3,1004,"失主找到了，鸭子也团聚了。","END"],
+[231,303301,1,1004,"鉴于上次的袜子事件，我决定把洗衣提醒接进寝室群。",null],
+[232,303301,2,1003,"能分出来是谁的衣服吗？",null],
+[233,303301,3,1004,"谁开始洗谁按一下自己的名字。",null],
+[234,303301,4,1005,"那我要是忘了按呢？","CHOICE"],
+[235,303302,1,1005,"反对！",null],
+[236,303302,2,1003,"同意。",null],
+[237,303302,3,1004,"三比一，通过。",null],
+[238,303302,4,1005,"你是不是把写程序的自己也算进去了？","END"],
+[239,303303,1,1004,"加了。",null],
+[240,303303,2,1003,"我提前猜一下，以后记录里全是这六个字。",null],
+[241,303303,3,1005,"五个。",null],
+[242,303303,4,1003,"……你说得对。","END"],
+[243,303401,1,1004,"洗衣提醒试运行。群里收到没？",null],
+[244,303401,2,1003,"收到了，一共十一条。",null],
+[245,303401,3,1005,"我人在阳台，手机在屋里震得快掉地上了。",null],
+[246,303401,4,1004,"糟糕，它只要看见剩余时间是零就发一次。","CHOICE"],
+[247,303402,1,1004,"对，记一下上一次读到的数就行。",null],
+[248,303402,2,1003,"好了，现在只剩一个问题。",null],
+[249,303402,3,1003,"谁的衣服？","END"],
+[250,303403,1,1005,"接住了！",null],
+[251,303403,2,1004,"我关掉了，抱歉抱歉。",null],
+[252,303403,3,1005,"没事，这手机头一次收到这么多消息。","END"],
+[253,303501,1,1004,"洗衣提醒修好了。今天就发了一条。",null],
+[254,303501,2,1003,"看见了。可那桶衣服从中午放到现在了。",null],
+[255,303501,3,1005,"所以到底谁的？",null],
+[256,303501,4,1004,"我去看看。","CHOICE"],
+[257,303502,1,1004,"没有鸭子。",null],
+[258,303502,2,1004,"有一条跟我床上一模一样的床单。",null],
+[259,303502,3,1005,"你再想想，真有两条吗？",null],
+[260,303502,4,1004,"……我去晾。","END"],
+[261,303503,1,1004,"我一直以为我晾了。",null],
+[262,303503,2,1003,"你给我们三个都装了提醒，自己呢？",null],
+[263,303503,3,1004,"调试的时候把自己屏蔽了。",null],
+[264,303503,4,1005,"年度最佳项目。","END"]
+],
+"选项表":[
+["选项ID","所属节点","回复内容","选择条件","消耗","获得效果","跳转节点"],
+[2,4001,300101,"你能干什么？",null,null,null,300102],
+[3,4002,300101,"你好呀，大肥鱼。",null,null,null,300103],
+[4,4003,300102,"先帮我认认课表吧。",null,null,null,300104],
+[5,4004,300102,"这事有点复杂，先陪我聊会儿。",null,null,null,300105],
+[6,4005,300103,"本来想发个隆重一点的欢迎词。",null,null,null,300105],
+[7,4006,300103,"我在想你吃什么。",null,null,null,300106],
+[8,4007,300201,"要！上学期就靠你那张表捡回来几分。",null,null,null,300202],
+[9,4008,300201,"表都做好了？你课抢齐了没？",null,null,null,300203],
+[10,4009,300301,"拿去吧，还是左边那个插口。",null,null,null,300302],
+[11,4010,300301,"你先看看排插开关。上回怎么回事来着？",null,null,null,300303],
+[12,4011,300401,"我到寝了。你猜我现在怎么开柜门？",null,null,null,300402],
+[13,4012,300401,"那我跟子豪谁坐新椅子？",null,null,null,300403],
+[14,4013,300801,"我来，先把按钮都点一遍。",null,null,null,300802],
+[15,4014,300801,"把代码也发我，我跟着跑一遍。",null,null,null,300803],
+[16,4015,300801,"这回先不了，手头还有点事。",null,null,null,300804],
+[17,4016,300901,"走，你报点我来打。",null,null,null,300902],
+[18,4017,300901,"这周不去了，替我守好靠窗那台。",null,null,null,300903],
+[19,4018,301001,"好，给我留个座。",null,null,null,301002],
+[20,4019,301001,"有道题我看了三遍都没看懂。",null,null,null,301003],
+[21,4020,301001,"我今天有安排了。",null,null,null,301004],
+[22,4021,301101,"收到。还是走高中那条路？",null,null,null,301102],
+[23,4022,301101,"今天手感不好，怕坑你。",null,null,null,301103],
+[24,4023,301101,"今天先下线了，队长。",null,null,null,301104],
+[25,4024,301501,"试试每次只说最重要的一句。",null,null,null,301502],
+[26,4025,301501,"平时可以多聊，做题的时候短一点。",null,null,null,301503],
+[27,4026,301501,"先留着吧，我喜欢听你碎碎念。",null,null,null,301504],
+[28,4027,301601,"一起写一个，只读课件目录。",null,null,null,301602],
+[29,4028,301601,"先做个能搜文件名的版本。",null,null,null,301603],
+[30,4029,301601,"今天先不折腾了。",null,null,null,301604],
+[31,4030,301701,"行，我负责做预约页面。",null,null,null,301702],
+[32,4031,301701,"我想试试写排队逻辑。",null,null,null,301703],
+[33,4032,301701,"这次怕顾不过来，先不报了。",null,null,null,301704],
+[34,4033,301801,"去，咱们提前准备点什么？",null,null,null,301802],
+[35,4034,301801,"周末排满了，这次不去啦。",null,null,null,301803],
+[36,4035,301901,"来！我负责带夜宵。",null,null,null,301902],
+[37,4036,301901,"你这阵仗，我还是在寝室远程加入吧。",null,null,null,301903],
+[38,4037,302001,"那还是算了……能让她只记得我是谁吗？",null,null,null,302002],
+[39,4038,302001,"懂了。这个设置在哪儿看？",null,null,null,302003],
+[40,4039,302101,"能。只要把这个文件拷过去？",null,null,null,302102],
+[41,4040,302101,"我只知道怎么导出聊天记录。",null,null,null,302103],
+[42,4041,302201,"在。我想让她在本地醒过来。",null,null,null,302202],
+[43,4042,302201,"在。可我怎么知道醒来的是她？",null,null,null,302203],
+[44,4043,302401,"后来谁先睡的？",null,null,null,302402],
+[45,4044,302401,"试试关掉自动回复其他 Bot。",null,null,null,302403],
+[46,4045,302501,"把「答辩」加进加油那一类？",null,null,null,302502],
+[47,4046,302501,"先看看它以为蜡烛是什么意思。",null,null,null,302503],
+[48,4047,302601,"我觉得它提醒得挺到位。",null,null,null,302602],
+[49,4048,302601,"这种提醒还是留在私聊吧。",null,null,null,302603],
+[50,4049,302701,"我点进去看了，主页全是同一句话。",null,null,null,302702],
+[51,4050,302701,"我去把自己那条鱼的发言权限看一眼。",null,null,null,302703],
+[52,4051,302801,"之前的聊天记录还在吗？",null,null,null,302802],
+[53,4052,302801,"你们打算怎么办？",null,null,null,302803],
+[54,4053,302901,"走，我先下去拿号。",null,null,null,302902],
+[55,4054,302901,"今晚去不了，帮我带份炒饭？",null,null,null,302903],
+[56,4055,303001,"我跟子豪把重点过一遍，认真复习。",null,null,null,303002],
+[57,4056,303001,"大大方方玩一晚。阿飞，开麦！",null,null,null,303003],
+[58,4057,303001,"我让大肥鱼给我出题，考前冲刺一下。",null,null,null,303004],
+[59,4058,303101,"我再认真复习一轮，顺便试讲。",null,null,null,303102],
+[60,4059,303101,"大大方方玩两把，放松一下。",null,null,null,303103],
+[61,4060,303101,"请大肥鱼扮演答辩老师，最后冲刺。",null,null,null,303104],
+[62,4061,303201,"先别动，这是一起有预谋的占座。",null,null,null,303202],
+[63,4062,303201,"阿飞，你低头看看自己的脚。",null,null,null,303203],
+[64,4063,303301,"那就默认阿飞。",null,null,null,303302],
+[65,4064,303301,"加一个「不知道谁的」吧。",null,null,null,303303],
+[66,4065,303401,"让它只在刚变成零的时候发？",null,null,null,303402],
+[67,4066,303401,"先救阿飞的手机！",null,null,null,303403],
+[68,4067,303501,"有没有一种可能，又是那只鸭子？",null,null,null,303502],
+[69,4068,303501,"超人强，你今天换下来的床单呢？",null,null,null,303503]
+]
+}</script>
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const graph=$('#graph'), viewport=$('#viewport'), frame=$('#frame'), links=$('#links');
+function make(parent,tag,cls,text){
+  const el=document.createElement(tag);
+  if(cls) el.className=cls;
+  if(text!=null) el.textContent=text;
+  parent.append(el);
+  return el;
+}
+const indexBy=(rows,key)=>new Map(rows.map(r=>[r[key],r]));
+const clean=s=>String(s??'').trim();
+const valid=s=>s && s!=='无' && s!=='0';
+const split=s=>valid(s)?s.split(/[,，和&、]+/).map(clean):[];
+let events,people,chats,current,search='',zoom=1,auto=true,selected=null;
+const cards=new Map(), edges=[];
+
+// 每段对话按顺序播放，只有末条消息决定下一步。每个节点只绘制一次。
+function prepare(t){
+  const nodes=new Map();
+  for(const m of t.对话表){
+    const id=m.节点ID;
+    if(!nodes.has(id)) nodes.set(id,{id,messages:[],options:[]});
+    nodes.get(id).messages.push(m);
+  }
+  for(const o of t.选项表) nodes.get(o.所属节点)?.options.push(o);
+  for(const n of nodes.values()){
+    n.messages.sort((a,b)=>a.顺序-b.顺序);
+    const to=n.messages.at(-1).下一节点;
+    n.exits=to==='CHOICE'?n.options.map(o=>({to:o.跳转节点,option:o})):
+      to && to!=='END'?[{to}]:[];
+    n.end=to==='END';
+    if(!to) n.warning='末条消息未填写下一节点';
+    if(to==='CHOICE'&&!n.options.length) n.warning='未找到对应选项';
+    if(to!=='CHOICE'&&n.options.length) n.warning='有选项，但末条消息未指向 CHOICE';
+  }
+  const result=indexBy(t.事件表,'事件ID');
+  if(!result.size) throw Error('事件表里没有事件');
+  const names=indexBy(t.人物表,'人物ID'), groups=indexBy(t.会话表,'会话ID');
+  for(const e of result.values()){
+    e.pre=split(e.前置事件);
+    e.layers=[];
+    e.incoming=new Map();
+    const seen=new Set();
+    const terms=[e.事件ID,e.事件名称,e.类型,e.事件入口,groups.get(e.会话ID)?.会话昵称];
+    let layer=e.起始节点?[e.起始节点]:[];
+    while(layer.length){
+      const next=[],items=[];
+      for(const id of layer){
+        if(seen.has(id)) continue;
+        seen.add(id);
+        const n=nodes.get(id)??{id,messages:[],exits:[],warning:'对话表中找不到节点 '+id};
+        items.push(n);
+        terms.push(id);
+        for(const m of n.messages) terms.push(m.消息内容,names.get(m.发送者ID)?.人物名称);
+        for(const x of n.exits){
+          if(x.option) terms.push(x.option.选项ID,x.option.回复内容);
+          if(x.to&&x.to!=='END'){
+            e.incoming.set(x.to,1+(e.incoming.get(x.to)||0));
+            next.push(x.to);
+          }
+        }
+      }
+      if(items.length) e.layers.push(items);
+      layer=next;
+    }
+    e.terms=terms.join('\n').toLowerCase();
+  }
+  events=result; people=names; chats=groups;
+}
+function marked(el,s){
+  const i=search?s.toLowerCase().indexOf(search):-1;
+  if(i<0){el.textContent=s;return;}
+  el.append(s.slice(0,i));
+  make(el,'mark','',s.slice(i,i+search.length));
+  el.append(s.slice(i+search.length));
+}
+function list(){
+  const nav=$('#list');
+  nav.replaceChildren();
+  const hits=[...events.values()].filter(e=>e.terms.includes(search));
+  $('#count').textContent=search?'匹配 '+hits.length+' 个事件':'全部事件';
+  make($('#count'),'span','',events.size+' 个');
+  for(const e of hits){
+    const b=make(nav,'button');
+    b.setAttribute('aria-current',e===current);
+    make(b,'span','id',e.事件ID);
+    marked(make(b,'span'),e.事件名称);
+    b.onclick=()=>show(e);
+  }
+  if(!hits.length) make(nav,'p','warn','没有匹配的剧情');
+  return hits;
+}
+function related(title,ids){
+  if(!ids.length) return;
+  const row=make($('#related'),'div','relation');
+  make(row,'span','',title);
+  for(const id of ids){
+    const e=events.get(id);
+    const b=make(row,'button','',id+' '+(e?.事件名称||'未找到事件'));
+    b.disabled=!e;
+    b.onclick=()=>{search=$('#query').value='';show(e);};
+  }
+}
+function renderNode(col,n){
+  const start=n.id===current.起始节点;
+  const card=make(col,'article',start?'start':'');
+  cards.set(n.id,card);
+  const bar=make(card,'div','bar');
+  const tags=make(bar,'div','tagline');
+  if(start) make(tags,'span','badge','起点');
+  if(current.incoming.get(n.id)>1) make(tags,'span','badge join','汇合');
+  if(n.end) make(tags,'span','badge end','结束');
+  if(n.exits.length) make(tags,'span','',n.exits[0].option?n.exits.length+' 个选项':'自动继续');
+  marked(make(bar,'span','id'),n.id);
+  const lines=make(card,'div','lines');
+  let last=null;
+  for(const m of n.messages){
+    if(last!==m.发送者ID) marked(make(lines,'div','who'),people.get(m.发送者ID)?.人物名称||m.发送者名称||m.发送者ID);
+    last=m.发送者ID;
+    const p=make(lines,'p');
+    marked(p,m.消息内容||'（空消息）');
+    make(p,'span','row','对话表 '+m.row);
+  }
+  if(n.warning) make(card,'div','warn',n.warning);
+  if(!n.exits.length) return;
+  const group=make(card,'div','options');
+  for(const {to,option:o} of n.exits){
+    const b=make(group,'button','option');
+    if(o) marked(make(b,'span','id'),o.选项ID);
+    const label=make(b,'span');
+    marked(label,o?o.回复内容||'（空回复）':'自动跳转');
+    if(o){
+      make(label,'span','row','选项表 '+o.row);
+      for(const key of ['选择条件','消耗','获得效果']) if(o[key]) make(label,'small','',key+' '+o[key]);
+    }
+    make(b,'span','',to==='END'?'结束':to?'→':'缺少目标');
+    b.title=to?'跳转至 '+to:'未填写跳转节点';
+    const edge={from:n.id,to,b,o};
+    edges.push(edge);
+    b.onclick=()=>focusEdge(selected===edge?null:edge);
+  }
+}
+function show(e,close=true){
+  current=e;
+  if(close) document.body.classList.remove('open');
+  list();
+  if(close) $('#list [aria-current=true]')?.scrollIntoView({block:'nearest'});
+  $('h1').textContent=e.事件名称;
+  make($('h1'),'span','row','事件表 '+e.row);
+  const weeks=e.起始周===e.结束周?e.起始周:e.起始周+'–'+e.结束周;
+  $('#meta').textContent=['事件 '+e.事件ID,chats.get(e.会话ID)?.会话昵称,e.事件入口||e.类型,
+    e.起始周?'第 '+weeks+' 周':'',e.触发方式,e.可重复==='是'?'可重复':'',
+    valid(e.前置条件)?'条件 '+e.前置条件:'',e.备注].filter(Boolean).join('　');
+  $('#related').replaceChildren();
+  related('前置事件',e.pre);
+  related('以本事件为前置',[...events.values()].filter(x=>x.pre.includes(e.事件ID)).map(x=>x.事件ID));
+  graph.replaceChildren(links);
+  cards.clear();edges.length=0;
+  for(const layer of e.layers){
+    const col=make(graph,'div','column');
+    for(const n of layer) renderNode(col,n);
+  }
+  if(!e.layers.length){
+    const box=make(make(make(graph,'div','column'),'article'),'div','lines');
+    const browser=(e.事件入口||e.类型).startsWith('浏览器');
+    make(box,'div','who',browser?'浏览器事件':'未填写起始节点');
+    make(box,'p','',browser?'此事件没有对话分支。':'可在事件表第 '+e.row+' 行查看。');
+    for(const key of ['消耗','获得效果']) if(e[key]) make(box,'p','',key+' '+e[key]);
+  }
+  auto=true;selected=null;
+  viewport.scrollTo(0,0);
+  layout();
+}
+// 通过实际排版位置连线，长文本换行或显示来源时仍对准相应回复。
+function layout(){
+  graph.style.transform='none';
+  const w=graph.offsetWidth,h=graph.offsetHeight;
+  if(auto) zoom=Math.min(1,Math.max(.76,Math.min((viewport.clientWidth-2)/w,(viewport.clientHeight-2)/h)));
+  const width=Math.max(viewport.clientWidth,Math.ceil(w*zoom));
+  const height=Math.max(viewport.clientHeight,Math.ceil(h*zoom));
+  frame.style.width=width+'px';frame.style.height=height+'px';
+  graph.style.left=(width-w*zoom)/2+'px';
+  graph.style.top=(height-h*zoom)/2+'px';
+  links.replaceChildren();
+  const base=graph.getBoundingClientRect();
+  for(const edge of edges){
+    const el=cards.get(edge.to);
+    if(!el) continue;
+    const a=edge.b.getBoundingClientRect(),b=el.getBoundingClientRect();
+    const x=a.right-base.left+1,y=a.top-base.top+a.height/2;
+    const end=b.left-base.left, mid=b.top-base.top+b.height/2;
+    const path=document.createElementNS(links.namespaceURI,'path');
+    path.setAttribute('class','wire');
+    if(end>x){
+      const dx=(end-x)*.5;
+      path.setAttribute('d',`M${x} ${y} C${x+dx} ${y},${end-dx} ${mid},${end} ${mid}`);
+    }else{
+      const top=b.top-base.top, cx=end+b.width/2;
+      path.setAttribute('d',`M${x} ${y} H${x+24} V${top-11} H${cx} V${top}`);
+    }
+    links.append(path);
+    edge.path=path;
+  }
+  graph.style.transform='scale('+zoom+')';
+  $('#scale').textContent=Math.round(100*zoom)+'%';
+  focusEdge(selected,false);
+}
+function focusEdge(edge,scroll=true){
+  selected=edge;
+  const active=new Set(),visible=new Set();
+  if(edge){
+    active.add(edge);
+    // 分别追溯上游和展开下游，汇合点的其它来路不属于本次选择。
+    function trace(id,key,other){
+      const pending=[id],seen=new Set();
+      while(pending.length){
+        const here=pending.pop();
+        if(!here||here==='END'||seen.has(here)) continue;
+        seen.add(here);visible.add(here);
+        for(const x of edges) if(x[key]===here){active.add(x);pending.push(x[other]);}
+      }
+    }
+    trace(edge.from,'to','from');
+    trace(edge.to,'from','to');
+  }
+  for(const [id,el] of cards){
+    el.classList.toggle('dim',!!edge&&!visible.has(id));
+    el.classList.toggle('lit',id===edge?.to);
+  }
+  for(const x of edges){
+    x.b.setAttribute('aria-pressed',x===edge);
+    x.b.classList.toggle('dim',!!edge&&visible.has(x.from)&&!active.has(x));
+    x.path?.classList.toggle('dim',!!edge&&!active.has(x));
+    x.path?.classList.toggle('lit',active.has(x));
+  }
+  $('#reset').hidden=!edge;
+  $('#hint').textContent=edge?(edge.o?'选项 '+edge.o.选项ID:'自动跳转')+' → '+
+    (edge.to==='END'?'结束':edge.to?'节点 '+edge.to:'未填写跳转节点'):
+    edges.length?'点击回复，查看这条路线和后续选项。':'本事件没有可选回复。';
+  if(edge&&scroll) cards.get(edge.to)?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+$('#rows').onchange=()=>{document.body.classList.toggle('rows',$('#rows').checked);layout();};
+$('#reset').onclick=()=>focusEdge(null);
+$('#fit').onclick=()=>{auto=true;layout();};
+$('#minus').onclick=()=>{auto=false;zoom=Math.max(.25,zoom-.1);layout();};
+$('#plus').onclick=()=>{auto=false;zoom=Math.min(2,zoom+.1);layout();};
+$('#mobile').onclick=()=>{document.body.classList.add('open');list();};
+$('main').addEventListener('click',ev=>{if(ev.target!==$('#mobile')) document.body.classList.remove('open');});
+$('#query').oninput=ev=>{
+  search=clean(ev.target.value).toLowerCase();
+  const hits=list();
+  show(hits.includes(current)||!hits.length?current:hits[0],false);
+};
+$('#query').onkeydown=ev=>{if(ev.key==='Enter') $('#list button')?.click();};
+document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'){focusEdge(null);document.body.classList.remove('open');}
+});
+new ResizeObserver(()=>{if(current) layout();}).observe(viewport);
+
+// 仅解析本项目需要的 OOXML 表格数据。文件留在浏览器内，公式只读已保存的值。
+const required={
+  人物表:['人物ID','人物名称'],会话表:['会话ID','会话昵称'],事件表:['事件ID','事件名称','起始节点'],
+  对话表:['节点ID','顺序','发送者ID','消息内容','下一节点'],选项表:['选项ID','所属节点','回复内容','跳转节点']
+};
+function asRecords(tables){
+  const result={};
+  for(const [name,keys] of Object.entries(required)){
+    const sheet=tables[name];
+    if(!sheet?.length) throw Error('缺少工作表 '+name);
+    const [header,...rows]=sheet;
+    for(const key of keys) if(!header.includes(key)) throw Error(name+' 缺少列 '+key);
+    result[name]=rows.map(([row,...cells])=>{
+      const obj=Object.create(null);
+      header.forEach((k,i)=>{if(k) obj[k]=clean(cells[i]);});
+      obj.row=row;
+      return obj;
+    }).filter(r=>r[keys[0]]);
+  }
+  return result;
+}
+async function readXlsx(file){
+  if(file.size>32*1024*1024) throw Error('工作簿超过 32 MB');
+  const data=new DataView(await file.arrayBuffer()), decoder=new TextDecoder();
+  const u16=i=>data.getUint16(i,true),u32=i=>data.getUint32(i,true);
+  const bytes=(at,length)=>new Uint8Array(data.buffer,at,length);
+  let p=data.byteLength-22;
+  while(p>=0&&p>=data.byteLength-65557&&u32(p)!==0x06054b50) p--;
+  if(p<0||u32(p)!==0x06054b50) throw Error('请选择未加密的 .xlsx 工作簿');
+  const count=u16(p+10),files=new Map();
+  p=u32(p+16);
+  for(let i=0;i<count;i++){
+    if(u32(p)!==0x02014b50) throw Error('工作簿目录损坏');
+    const len=u16(p+28);
+    files.set(decoder.decode(bytes(p+46,len)),p);
+    p+=46+len+u16(p+30)+u16(p+32);
+  }
+  async function xml(name){
+    const entry=files.get(name);
+    if(entry==null) throw Error('找不到 '+name);
+    const start=u32(entry+42),method=u16(entry+10);
+    if(u32(entry+24)>32*1024*1024) throw Error('单张表过大');
+    let raw=bytes(start+30+u16(start+26)+u16(start+28),u32(entry+20));
+    if(method===8){
+      const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      raw=await new Response(stream).arrayBuffer();
+    }else if(method!==0) throw Error('不支持此压缩格式');
+    const doc=new DOMParser().parseFromString(decoder.decode(raw),'application/xml');
+    if(doc.querySelector('parsererror')) throw Error('无法解析 '+name);
+    return doc;
+  }
+  const all=(el,tag)=>Array.from(el.getElementsByTagNameNS('*',tag));
+  const rich=el=>all(el,'t').map(x=>x.textContent).join('');
+  const strings=files.has('xl/sharedStrings.xml')?all(await xml('xl/sharedStrings.xml'),'si').map(rich):[];
+  const refs=new Map(all(await xml('xl/_rels/workbook.xml.rels'),'Relationship')
+    .map(r=>[r.getAttribute('Id'),new URL(r.getAttribute('Target'),'https://local.invalid/xl/').pathname.slice(1)]));
+  const tables=Object.create(null);
+  for(const sheet of all(await xml('xl/workbook.xml'),'sheet')){
+    const name=sheet.getAttribute('name');
+    if(!Object.hasOwn(required,name)) continue;
+    const rid=Array.from(sheet.attributes).find(a=>a.localName==='id').value;
+    const doc=await xml(refs.get(rid));
+    const rows=tables[name]=[];
+    for(const row of all(doc,'row')){
+      const num=Number(row.getAttribute('r')),cells=[];
+      for(const c of all(row,'c')){
+        const letters=c.getAttribute('r').match(/^[A-Z]+/)[0];
+        const col=[...letters].reduce((n,l)=>26*n+l.charCodeAt(0)-64,0)-1;
+        if(col>16383) continue;
+        const v=all(c,'v')[0]?.textContent??'',type=c.getAttribute('t');
+        cells[col]=type==='s'?strings[Number(v)]:type==='inlineStr'?rich(c):v;
+      }
+      rows.push(num===1?cells:[num,...cells]);
+    }
+  }
+  return tables;
+}
+function load(tables,label){
+  prepare(asRecords(tables));
+  search=$('#query').value='';
+  $('#source').textContent=label;
+  show(events.get(current?.事件ID)||events.values().next().value);
+}
+async function openFile(file){
+  if(!file) return;
+  try{
+    load(await readXlsx(file),file.name+'（本次打开）');
+  }catch(err){alert('未能打开工作簿，已保留原图。\n'+err.message);}
+}
+$('#load').onclick=()=>$('#file').click();
+$('#file').onchange=ev=>{openFile(ev.target.files[0]);ev.target.value='';};
+document.ondragover=ev=>ev.preventDefault();
+document.ondrop=ev=>{ev.preventDefault();openFile(ev.dataTransfer.files[0]);};
+load(JSON.parse($('#snapshot').textContent),'内置快照 · 2026-12-24\n');
+</script>
+</html>

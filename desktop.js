@@ -4,8 +4,8 @@ const planApp = apps.length;
 const skills = [['tech','技术'],['book','学业'],['mood','亲密度','肥鱼亲密度'],['bulb','智慧值','肥鱼智慧值'],['smile','心情']];
 const menu = $('#launchers');
 const panel = $('.window');
-const pet = $('.pet');
-const petHome = pet.parentElement;
+const tank = document.createElement('fish-tank');
+const tankInfo = $('.tank-info');
 const dialog = $('dialog');
 const next = $('.advance');
 const startButton = $('.start-button');
@@ -64,9 +64,6 @@ function track(k) {
   return `<div class="track"><i style="width:${width}%"></i></div>`;
 }
 function refresh() {
-  // 鱼缸和桌面共用同一块画布，切换窗口时保留正在播放的动作。
-  const petHost = $('.show-pet') ?? (activeApp===2 ? $('.portrait') : petHome);
-  if (pet.parentElement!==petHost) petHost.append(pet);
   const v=game.stats;
   document.documentElement.style.setProperty('--motion',config.motion+'ms');
   $('#week').textContent=game.week;
@@ -74,6 +71,13 @@ function refresh() {
   $('.energy').title='下周恢复至 '+recovery(game,config)+' / '+config.cap;
   $('.cells').innerHTML=Array.from({length:config.cap},(_,i)=>'<i class="'+(i<v.精力?'on':'')+'"></i>').join('');
   $('.stats').hidden=activeApp===3;
+  tankInfo.hidden=activeApp!==2;
+  if (!tankInfo.hidden) {
+    $('.companion h2').textContent=book.people[1001].name;
+    $('.companion p').textContent='已陪伴你走过 '+(game.week-1)*7+' 天';
+    $('[data-usage="week"]').textContent=tokenUsage(game,game.week);
+    $('[data-usage="term"]').textContent=tokenUsage(game);
+  }
   $('.stats').innerHTML=skills.map(([glyph,k,label=k])=>
     `<div class="stat">${icon(glyph)}<span>${label}</span>${track(k)}<b>${v[k]}</b></div>`).join('');
   document.querySelectorAll('.shortcut .art').forEach(el=>{
@@ -202,18 +206,12 @@ function renderApp() {
     };
     input.oninput();
   }
-  if (activeApp===2) content.innerHTML=`<div class="tank"><div class="portrait"></div><article><h2>${esc(book.people[1001].name)}</h2><p>已陪伴你走过 ${(game.week-1)*7} 天</p>
-    <section class="usage"><b>Token 用量</b>
-      <div>本周 <strong data-usage="week">${tokenUsage(game,game.week)}</strong></div>
-      <div>本学期 <strong data-usage="term">${tokenUsage(game)}</strong></div>
-    </section>
-    <button class="primary" data-contact="2001">在 Qtalk 聊天</button></article></div>`;
+  if (activeApp===2 && !tank.isConnected) content.replaceChildren(tank);
   if (activeApp===3) content.innerHTML=calendarPage();
   if (activeApp===planApp) content.innerHTML=showingSlot() || game.schedule.phase==='complete' ? performancePage() : planner();
 }
 function updateView(skipped=false) {
   clearTimeout(playTimer);
-  window.setPetExpression?.('');
   if (game.schedule.phase==='next') {
     runSchedule(game,config);
     return continuePlan();
@@ -250,8 +248,8 @@ $('#desktop').addEventListener('click',e=>{
   } else if ('greet' in data) {
     resumeGreeting(game,+data.greet);
     openApp(0);
-  } else if ('contact' in data) {
-    game.contact=+data.contact;
+  } else if ('contact' in data || 'fishChat' in data) {
+    game.contact='fishChat' in data ? 2001 : +data.contact;
     openApp(0);
   } else if ('restart' in data) askRestart();
   else if ('begin' in data) {

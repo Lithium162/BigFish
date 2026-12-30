@@ -257,13 +257,31 @@ async function test(channel) {
       await reload();await app(2);
       assert.equal(await $('[data-usage="term"]').innerText(),'360');
       assert.equal(await $('[data-usage="week"]').innerText(),'120');
-      await show('.portrait .pet:enabled canvas');
-      const tankCanvas=await $('.pet canvas').elementHandle();
+      await show('fish-tank svg');
+      const scene=await $('fish-tank svg').elementHandle();
+      const info=await $('.tank-info').boundingBox(),stats=await $('.stats').boundingBox();
+      assert(info.y+info.height<=stats.y && Math.abs(info.x-stats.x)<1);
+      assert(await scene.evaluate(svg=>{
+        const box=svg.getBoundingClientRect(),matrix=svg.getScreenCTM();
+        const view=svg.viewBox.baseVal;
+        return Math.abs(view.height*matrix.d-box.height)<1 && view.width*matrix.a>box.width &&
+          Math.abs(matrix.e+view.width*matrix.a/2-box.left-box.width/2)<1;
+      }));
+      const lock=await $('#lock14').getAttribute('d');
+      await p.waitForFunction(d=>document.querySelector('#lock14').getAttribute('d')!==d,lock);
+      await click('fish-tank button');
+      await show('.tank-line');
       await click('.close');
-      assert(await tankCanvas.evaluate(el=>el.matches('.surface > .pet > canvas')));
+      assert(!await scene.evaluate(el=>el.isConnected));
+      assert.equal(await $('.pet').count(),0);
+      assert(await $('.tank-info').isHidden());
       await app(2);
-      assert(await tankCanvas.evaluate(el=>el.matches('.portrait > .pet > canvas')));
+      assert(await scene.evaluate(el=>el.isConnected));
       await snap('weekly-usage');
+      await click('[data-fish-chat]');
+      await show('.thread');
+      assert.equal((await read()).contact,2001);
+      assert(await $('.tank-info').isHidden());
       await app(3);
       assert.equal(await $('[data-event="3040"]').count(),3);
       for (const [event,choice] of [[3038,4016],[3019,4035],[3029,4053]]) {

@@ -131,7 +131,7 @@ const stageArt={
   3015:['tuning','调整参数，看看回复有什么变化。'],
   3016:['plugin','测试新功能，打包插件。']
 };
-// 学习时用课件插画替代模型内置的照片气泡。
+// 学习时随肥鱼的台词显示课件气泡。
 const slideBubble=`<svg class="slide-bubble" viewBox="0 0 160 115" aria-hidden="true">
   <path d="M30 5H126Q151 5 151 30V67Q151 92 126 92H119L128 109Q107 106 92 92H30Q5 92 5 67V30Q5 5 30 5Z" fill="white" stroke="#80b1ff" stroke-width="3"/>
   <g stroke-linejoin="round" stroke-linecap="round">
@@ -164,7 +164,7 @@ function slotScene(r,paid) {
   return `<section class="run-scene ${paid?'paid':''}">
     <div class="illustration"><img src="assets/${asset}.gif" alt="${name}"><h2>${name}</h2></div>
     <div class="run-story">
-      <div class="show-pet" inert>${!paid && r.extra?.expression==='bubble_slide'?slideBubble:''}</div>
+      ${!paid && r.extra?.expression==='bubble_slide'?slideBubble:''}
       <div class="narration"><p>${esc(r.extra?.scene ?? caption)}</p>
       ${r.extra?`<div class="fish-line"><b>肥鱼</b>${esc(r.extra.line)}</div>`:''}</div>
     </div>
@@ -188,7 +188,6 @@ function playPerformance(skipped=false) {
   $('.performance').style.setProperty('--run-time',(intro+duration)+'ms');
   playTimer=setTimeout(()=>{
     $('.performance').classList.add('speaking');
-    if (r.extra && r.extra.expression!=='bubble_slide') window.setPetExpression?.(r.extra.expression);
     playTimer=setTimeout(()=>finishPerformance(r,false),duration);
   },intro);
 }
