@@ -20,7 +20,12 @@ try:
         ("日程事件表", "日程分类", "不是日程"),
         ("附加事件", "可触发日程ID", "8888"),
         ("附加事件", "表情名", ""),
-        ("附加事件", "亲密度", "-1"),
+        ("附加事件", "场景文本", ""),
+        ("养成投放","份数","0"),
+        ("养成投放","帮助ID","5999"),
+        ("帮助参数","等级2","1"),
+        ("帮助参数","技术","错"),
+        ("鱼缸话题","行序","2"),
         ("日程事件表", "解锁事件ID", "999"),
         ("日程事件表", "技术", "25.5"),
         ("事件表", "事件ID", "3001"),
@@ -62,22 +67,23 @@ assert study["cost"] == {"精力": 0, "Token": 120}
 assert study["gain"] == {"学业": 0}
 print("PASS zero values and previous file preserved")
 events = data["events"]
-assert (len(events), sum(bool(e["schedule"]) for e in events), sum(map(len,data["nodes"].values())), len(data["choices"])) == (41,5,266,68)
+assert len(data["topics"])==10 and len(data["helps"])==5
+assert (len(events), sum(bool(e["schedule"]) for e in events), sum(map(len,data["nodes"].values())), len(data["choices"])) == (43,5,266,69)
 assert [sum(e["subtype"] == k for e in events) for k in ("私聊","群聊")] == [18,13]
 assert [e["pre"] for e in events if e["schedule"]] == ["3003","3004","3002","3040","3041"]
 assert events[21]["pre"] == "3021和3036"
 assert [e["name"] for e in events if e["schedule"]] == ["研究技术","打游戏","去学习","参数调优","插件开发"]
 assert {k:[e["id"] for e in v] for k,v in data["extras"].items()} == {
     3008:[5001],3010:[5002],3009:[5003],3015:[5004],3016:[5005]}
-assert all(v[0]["affinity"] == 10 for v in data["extras"].values())
+assert all("affinity" not in v[0] for v in data["extras"].values())
 assert data["extras"][3010][0]["expression"] == "bubble_slide"
 assert all(e["schedule"]["cost"] == {} for e in events if e["schedule"])
 t["日程事件表"][0][1].update(解锁事件ID="3002", 技术="-3", 智慧值="+3")
 t["日程事件表"][1][1]["心情"] = ""
-t["附加事件"][5][1].update(可触发日程ID="3010", 亲密度="0")
+
 t["事件表"][0][1]["子类型"] = "群聊"
 trial = build.compile_data(t)
-assert [e["id"] for e in trial["extras"][3010]] == [5002,5006]
+assert [e["id"] for e in trial["extras"][3010]] == [5002]
 result = trial["events"]
 assert all(e["chat"] is None and e["start"] is None for e in events if e["schedule"])
 by_id={e["id"]:e for e in events}
@@ -93,3 +99,9 @@ assert result[7]["schedule"]["gain"] == {"心情":-8,"学业":0,"技术":-3,"亲
 assert result[8]["schedule"]["gain"]["心情"] == 0
 assert by_id[3010]["schedule"]["gain"]["学业"] == 25
 print("PASS external and local data, signed gains, bound extras and previous story")
+
+for item in data["helps"].values():
+    assert item["thresholds"] == ([1,2,3,5,7] if item["id"]==5005 else [1,3,6,10,15])
+    assert data["extras"][item["target"]][0]["id"]==item["id"]
+for event,skill_id in [(3014,5001),(3012,5002),(3013,5003),(3061,5004),(3062,5005)]:
+    assert data["rewards"][event]["id"]==skill_id

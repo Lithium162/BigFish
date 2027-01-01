@@ -13,12 +13,13 @@ function plan(s,first,last) {
 }
 function fresh(cfg) {
   const s = {
-    week:1,seed:cfg.seed,rng:cfg.seed,fishRng:cfg.fishSeed,events:rules(cfg),count:cfg.count,carry:0,
-    weeks:[],stats:{},bounds:{},drawn:[],completed:[],log:[],history:{},contact:null
+    week:1,seed:cfg.seed,rng:cfg.seed,fishRng:cfg.seed,events:rules(cfg),count:cfg.count,carry:0,
+    weeks:[],progress:{},xp:Object.fromEntries(Object.keys(book.helps).map(id=>[id,0])),flows:[],talks:[],seen:[],conversation:null,stats:{},bounds:{},drawn:[],completed:[],log:[],history:{},contact:null
   };
   s.plan = plan(s,cfg.first,cfg.last);
   for (const k of attributes) s.bounds[k] = [cfg['min.'+k],cfg['max.'+k]];
   for (const k of keys) s.stats[k] = limit(s,cfg,k,cfg['init.'+k]);
+  for(const k of growKeys) setPanel(s,cfg,k,s.stats[k]);
   return s;
 }
 function limit(s,cfg,k,v) {
@@ -43,6 +44,7 @@ function unmet(s,str) {
   }).join('、');
 }
 function excluded(s,e) {
+  if (e.id===3021 && (!done(s,3023)||!done(s,3020))) return '需入群并认识莱昂纳多';
   if (s.week<e.lo) return '第 '+e.lo+' 周开放';
   if (s.week>e.hi) return '已过期';
   if (!e.repeat && done(s,e.id)) return '已完成';
@@ -58,6 +60,7 @@ function excluded(s,e) {
 }
 function offer(s,e,force=false) {
   if (e.schedule) return;
+  if(e.id===3021) s.consultWeek ??=s.week;
   s.pending.push({id:e.id,chat:e.chat,node:e.start,pos:0,waiting:false,
     unread:!!e.chat,manual:e.trigger==='主动' && !!e.chat && !force});
   s.offered.push(e.id);
@@ -79,7 +82,9 @@ function draw(s,pool,count) {
   return picked;
 }
 function startWeek(s) {
+  s.firstGift=false;
   // 漏掉的返校问候只在玩家选择补聊时恢复原节点。
+  s.weekStart={stats:{...s.stats},progress:{...s.progress},xp:{...s.xp},levels:skillLevels(s)};
   s.greetings ??= {};
   for (const p of s.pending ?? []) if (greetingIds.includes(p.id)) s.greetings[p.id]=p;
   s.pending = [];
@@ -95,11 +100,25 @@ function startWeek(s) {
   const quota = open ? Math.min(N2,slots[s.week]+s.carry) : 0;
   const repeat = draw(s,eligible.filter(e=>e.repeat),open?s.count:0);
   const once = draw(s,eligible.filter(e=>!e.repeat),quota);
+  if(s.week===14 && !s.consultWeek && reasons[3021]==='') {
+    offer(s,eventById(s,3021));
+    s.guaranteed=true;
+  }
+  if(isTraining(s) && rank(s)>=5) {
+    const pool=activities(s).filter(e=>!excluded(s,e)).map(e=>book.extras[e.id][0].id);
+    if(pool.length) give(s,pool[Math.floor(fishRandom(s)*pool.length)],1,'周初',true);
+  }
   s.report = {reasons,quota,repeat,once,carry:s.carry,remaining:quota-once.length};
   s.carry = s.week+1 in slots ? s.carry+(slots[s.week]??0)-once.length : 0;
 }
 function advance(s,cfg,week=s.week+1) {
+  const mood=s.stats.心情,endStats={...s.stats};
   s.stats.精力 = recovery(s,cfg);
+  s.stats.心情=Math.round(60+(mood-60)*.75);
+  if(s.week>=16 && week===s.week+1) {
+    s.weeks.push({week:s.week,start:s.weekStart,end:endStats,results:[],xp:{...s.xp},levels:skillLevels(s),progress:{...s.progress},
+      moodNext:s.stats.心情,flows:[],actions:s.log.filter(l=>l.week===s.week),talks:[],energy:0});
+  }
   if (week!==s.week+1) s.carry=0;
   s.week=week;
   const opening=structuredClone(s);
@@ -113,7 +132,7 @@ function tokenUsage(s,week) {
   return s.log.reduce((total,l)=>total+(week===undefined || l.week===week ? l.tokens : 0),0);
 }
 function record(s,p,option,cost,before,tokens=0) {
-  s.log.push({week:s.week,event:p.id,position:p.position,source:p.position?(option?'日程选项':'日程基础'):p.chat?'Qtalk':'浏览器',
+  s.log.push({week:s.week,event:p.id,position:p.position,source:p.id==='talk'?'鱼缸':p.position?(option?'日程选项':'日程基础'):p.chat?'Qtalk':'浏览器',
     option,cost,tokens,before,after:{...s.stats}});
 }
 function finish(s,p) {
@@ -161,18 +180,38 @@ function quoteAction(s,cfg,id,multiplier=1) {
       errors.push(k+'还差 '+((cost[k]??0)-n-s.stats[k])+unit(k));
     }
     gain[k]=n;
-    summary.push(k+(n>0?' +':' ')+n);
+    if(book.rewards[id]?.id && n>0) {
+      const start=s.progress[k]??s.stats[k];
+      const cap=growKeys.includes(k)?1200:s.bounds?.[k]?.[1]??cfg.cap;
+      n=+fmt(Math.max(0,Math.min(n,cap-start)));
+    }
+    summary.push(k+(growKeys.includes(k)?'进度':'')+(n>0?' +':' ')+n);
   }
   const tokens=cfg[id+'.cost.Token'] ?? 0;
   if (tokens) summary.push('Token 用量 '+tokens);
-  return {cost,gain,tokens,summary:summary.join(' · '),error:errors.join('，')};
+  const reward=book.rewards[id] && {...book.rewards[id],count:cfg[id+".xp"]??0};
+  if(reward?.id) {
+    const a=skill(s,reward.id);
+    const bonus=reward.count>0 && giftEligible(s,reward.id);
+    const earned=Math.min(a.max-a.xp,reward.count+Number(bonus));
+    reward.earned=earned;
+    const full=a.xp+earned===a.max;
+    const level=book.helps[a.id].thresholds.filter(n=>a.xp+earned>=n).length;
+    summary.push(a.name+(earned?' 经验 +'+earned+' · Lv.'+level:'')+(full?' 已满级':'')+
+      (bonus && earned>reward.count?'（含高效检索 +1）':''));
+  }
+  return {cost,gain,reward,tokens,summary:summary.join(' · '),error:errors.join('，')};
 }
 function charge(s,cfg,p,option,bill) {
   const before={...s.stats};
-  for (const k of keys) s.stats[k]=limit(s,cfg,k,before[k]-(bill.cost[k]??0)+(bill.gain[k]??0));
+  const progress={...s.progress},source=option ?? p.id;
+  for(const k of keys) addValue(s,cfg,k,(bill.gain[k]??0)-(bill.cost[k]??0));
+  if(bill.reward?.id) give(s,bill.reward.id,bill.reward.count,source);
   record(s,p,option,bill.cost,before,bill.tokens);
+  Object.assign(s.log.at(-1),{progressBefore:progress,progressAfter:{...s.progress},reward:bill.reward});
 }
 function act(s,cfg,p,option=null) {
+  if (option?.id===4069 && rank(s)<1) return;
   if (s.schedule.phase==='playing' || !s.pending.includes(p)) return;
   if (p.chat && (!p.waiting || current(s,p.chat)!==p || option?.node!==p.node)) return;
   const bill=quoteAction(s,cfg,option?.id ?? p.id);
@@ -203,7 +242,7 @@ function resumeGreeting(s,id) {
   s.contact=e.chat;
 }
 function canPlan(s,ids) {
-  const pool=available(s);
+  const pool=activities(s).filter(e=>!excluded(s,e));
   return ids.length<=slotCount && ids.every((id,i)=>{
     const e=pool.find(t=>t.id===id);
     return e && (e.repeat || ids.indexOf(id)===i);
@@ -228,7 +267,7 @@ function reorder(s,i,j) {
 }
 function confirmSchedule(s,cfg) {
   const w=s.schedule;
-  if (w.phase!=='planning' || w.ids.length!==slotCount || !canPlan(s,w.ids)) return false;
+  if (s.conversation || w.phase!=='planning' || w.ids.length!==slotCount || !canPlan(s,w.ids)) return false;
   w.phase='next';
   runSchedule(s,cfg);
   return true;
@@ -236,47 +275,98 @@ function confirmSchedule(s,cfg) {
 function moodMultiplier(s,cfg) {
   return Math.max(0,100+(s.stats.心情-cfg.moodBase)*cfg.moodRate)/100;
 }
-function growthRate(value,cfg) {
-  let low=0;
-  for (let i=1;i<milestones.length;i++) {
-    const high=cfg['threshold.'+i];
-    if (value<high) return (high-low)/(cfg.referenceGain*cfg.referenceCount);
-    low=high;
+const growKeys=['学业','技术','智慧值'];
+const rank=(s,k='智慧值')=>Math.min(6,Math.floor((s.progress[k]??s.stats[k])/200));
+function panelScore(p,cfg) {
+  if(p>=1200) return 1200;
+  const i=Math.floor(p/200), low=cfg['threshold.'+i]??0;
+  return low+(cfg['threshold.'+(i+1)]-low)*(p-i*200)/200;
+}
+function setPanel(s,cfg,k,value) {
+  const n=limit(s,cfg,k,value);
+  s.stats[k]=n;
+  if(!growKeys.includes(k)) return;
+  let i=0;
+  while(i<6 && n>=cfg['threshold.'+(i+1)]) i++;
+  const low=cfg['threshold.'+i]??0;
+  s.progress[k]=i===6?1200:200*i+200*(n-low)/(cfg['threshold.'+(i+1)]-low);
+}
+function addValue(s,cfg,k,n) {
+  if(!growKeys.includes(k)) {s.stats[k]=limit(s,cfg,k,s.stats[k]+n);return;}
+  s.progress[k]=Math.max(0,Math.min(1200,s.progress[k]+n));
+  s.stats[k]=limit(s,cfg,k,panelScore(s.progress[k],cfg));
+}
+function fishRandom(s) {
+  const stream={rng:s.fishRng},v=random(stream);
+  s.fishRng=stream.rng;
+  return v;
+}
+const skillNames={5001:'代码检索',5002:'知识归纳',5003:'娱乐陪伴',5004:'参数优化',5005:'编程辅助'};
+function skill(s,id,cfg=defaults) {
+  const xp=s.xp[id], thresholds=book.helps[id].thresholds;
+  const level=thresholds.filter(n=>xp>=n).length;
+  return {id:+id,name:skillNames[id],xp,level,next:thresholds[level],remaining:(thresholds[level]??xp)-xp,max:thresholds.at(-1),factor:level?cfg['skillScale.'+level]:0};
+}
+const skillLevels=s=>Object.fromEntries(Object.keys(s.xp).map(id=>[id,skill(s,id).level]));
+const giftEligible=(s,id)=>rank(s)>=2 && !s.firstGift && [5001,5002].includes(id);
+function give(s,id,count,source,weekly=false) {
+  const gift=!weekly && giftEligible(s,id);
+  function credit(amount,origin) {
+    const before=skill(s,id);
+    const earned=Math.min(amount,before.max-before.xp);
+    if(earned<=0) return;
+    s.xp[id]+=earned;
+    s.flows.push({week:s.week,id,source:origin,count:earned,before:before.level,after:skill(s,id).level,bonus:weekly||origin==='高效检索'});
   }
-  return 0;
+  credit(count,source);
+  if(gift && count>0) {
+    s.firstGift=true;
+    credit(1,'高效检索');
+  }
 }
-function fishProbability(affinity,cfg) {
-  return Math.min(1,(cfg.fishBase+cfg.fishRate*Math.sqrt(Math.max(0,affinity)))/100);
-}
-function fishMultiplier(wisdom,cfg) {
-  return 1+Math.sqrt(Math.max(0,wisdom))/cfg.fishDivisor;
-}
-// 比较有、无帮助时的实际变化。两条路径各自只取整一次，再应用属性边界。
-function quoteSchedule(s,cfg,id,extra=null) {
+function quoteSchedule(s,cfg,id) {
   const bill=quoteAction(s,cfg,id);
-  const mood=moodMultiplier(s,cfg);
-  const fish=extra?fishMultiplier(s.stats.智慧值,cfg):1;
-  const before={...s.stats},after={},changes={},help={},growth={};
-  const summary=[];
-  for (const k of keys) {
-    const base=bill.gain[k] ?? 0;
-    const cost=bill.cost[k] ?? 0;
-    const study=k==='学业'||k==='技术';
-    const grows=study || k==='智慧值';
-    const start=before[k];
-    growth[k]=grows?growthRate(start,cfg):1;
-    const value=base>0 ? base*growth[k]*(study?mood:1) : base;
-    const bonus=extra && k==='亲密度'?cfg[extra.id+'.affinity']:0;
-    const boosted=base>0 && (grows || k==='心情');
-    const normal=limit(s,cfg,k,start-cost+Math.round(value));
-    after[k]=limit(s,cfg,k,start-cost+Math.round(boosted?value*fish:value)+bonus);
-    changes[k]=after[k]-start;
-    help[k]=boosted?after[k]-normal:0;
-    if (changes[k] || base || cost) summary.push(k+(changes[k]>=0?' +':' ')+changes[k]);
+  const mood=moodMultiplier(s,cfg),tier=rank(s);
+  const item=book.helps[book.extras[id][0].id], ability=skill(s,item.id,cfg), extra=ability.level?item:null;
+  const wisdom=s.stats.智慧值;
+  const ratio=extra?ability.factor*wisdom/(wisdom+cfg.fishDivisor)*(tier===6?cfg.boostMax:1):0;
+  const before={...s.stats},progressBefore={...s.progress};
+  const preview={...s,stats:{...before},progress:{...s.progress}};
+  const rawGain={...bill.gain},changes={},help={},growth={},baseActual={},gainTargets=[],summary=[];
+  for(const k of keys) {
+    const raw=bill.gain[k]??0;
+    const factor=raw>0 && ['技术','学业'].includes(k)?mood:1;
+    const base=raw*factor-(bill.cost[k]??0);
+    const rate=extra?.id===5004 && k==='技术' && tier>=3 ? cfg['5004.rate.A技术'] : extra?cfg[extra.id+'.rate.'+k]??0:0;
+    const deep=tier>=4 && [5001,5002].includes(extra?.id) && k==='智慧值'?cfg.deepGain:0;
+    let boosted=base+Math.max(0,raw)*factor*ratio*rate+deep;
+    if(k==="心情") boosted=Math.round(boosted);
+    const start=progressBefore[k]??before[k], cap=growKeys.includes(k)?1200:s.bounds?.[k]?.[1]??cfg.cap;
+    const normal=Math.min(cap,Math.max(0,start+(k==="心情"?Math.round(base):base)))-start;
+    addValue(preview,cfg,k,boosted);
+    changes[k]=(preview.progress[k]??preview.stats[k])-start;
+    baseActual[k]=normal;
+    growth[k]=1+ratio*rate;
+    help[k]=changes[k]-normal;
+    if(raw>0 || deep) gainTargets.push(k);
+    if(raw || changes[k]) summary.push(changeLabel(k,changes[k]));
   }
-  const gainTargets=attributes.filter(k=>k!=='亲密度' && bill.gain[k]>0);
-  return {id,before,after,extra,mood,multiplier:mood,fish,growth,changes,help,gainTargets,
-    cost:bill.cost,tokens:bill.tokens,error:bill.error,summary:summary.join(' · ')};
+  return {id,before,after:preview.stats,progressBefore,progressAfter:preview.progress,ability,extra,mood,multiplier:mood,fish:1+ratio,
+    rawGain,growth,changes,help,baseActual,gainTargets,cost:bill.cost,tokens:bill.tokens,error:bill.error,summary:summary.join(' · ')};
+}
+const fmt=n=>String(+n.toFixed(2));
+const changeLabel=(k,n)=>k+(growKeys.includes(k)?'进度':'')+(n>=0?' +':' ')+fmt(n);
+function applySlot(s,r) {
+  s.stats={...r.after};
+  s.progress={...r.progressAfter};
+}
+function previewPlan(s,cfg,ids) {
+  const copy={...s};
+  return ids.map(id=>{
+    const r=quoteSchedule(copy,cfg,id);
+    if(!r.error) applySlot(copy,r);
+    return r;
+  });
 }
 function runSchedule(s,cfg,expected=s.schedule.active) {
   const w=s.schedule;
@@ -298,23 +388,17 @@ function runSchedule(s,cfg,expected=s.schedule.active) {
     w.phase='blocked';
     return;
   }
-  const lines=book.extras[id] ?? [];
-  const probability=fishProbability(s.stats.亲密度,cfg);
-  // 每格消耗一次单独的随机序列。用条件分布中的相对位置选择同类台词。
-  const stream={rng:s.fishRng};
-  const roll=random(stream);
-  s.fishRng=stream.rng;
-  const odds=cfg.fishMode==='必触发'?1:cfg.fishMode==='必不触发'?0:probability;
-  const extra=roll<odds ? lines[Math.floor(roll/odds*lines.length)] : null;
-  const bill=extra?quoteSchedule(s,cfg,id,extra):base;
-  w.active={...bill,week:s.week,position:w.index+1,roll,probability,options:[],reason:''};
+  const bill=base;
+  bill.repeatSkill=!!bill.extra && w.results.some(r=>r.extra?.id===bill.extra.id);
+  w.active={...bill,week:s.week,position:w.index+1,options:[],reason:''};
   w.phase='playing';
 }
 function finishSlot(s,cfg,expected=s.schedule.active) {
   const w=s.schedule;
   if (w.phase!=='playing' || w.active!==expected) return;
   const r=w.active;
-  s.stats={...r.after};
+  applySlot(s,r);
+
   record(s,r,null,r.cost,r.before,r.tokens);
   s.completed.push({week:s.week,id:r.id,position:r.position});
   w.results.push(r);
@@ -334,6 +418,61 @@ function skipBlocked(s,cfg) {
 }
 function closeSchedule(s,cfg) {
   if (s.schedule.phase!=='complete') return;
-  s.weeks.push({week:s.week,results:s.schedule.results});
+  if(s.conversation) return;
+  if(s.week===15 && !s.final) {
+    s.final={stats:{...s.stats},progress:{...s.progress},ss:qualify(s)};
+    if(s.stats.亲密度>=1200 && !s.seen.includes(1200)) {
+      beginTalk(s,true);
+      return;
+    }
+  }
+  const end={...s.stats};
+  s.weeks.push({week:s.week,results:s.schedule.results,start:s.weekStart,end,progress:{...s.progress},xp:{...s.xp},levels:skillLevels(s),
+    energy:s.log.filter(l=>l.week===s.week).reduce((a,l)=>a+(l.cost.精力||0),0),
+    moodNext:Math.round(60+(end.心情-60)*.75),flows:s.flows.filter(f=>f.week===s.week),
+    actions:s.log.filter(l=>l.week===s.week),talks:s.talks.filter(t=>t.week===s.week)});
   return advance(s,cfg);
+}
+
+function qualify(s) {
+  return {学业:s.progress.学业>=1000,技术:s.progress.技术>=1000,亲密度:s.stats.亲密度>=1000};
+}
+function talkBlock(s) {
+  if(!isTraining(s)) return '养成结束';
+  if(s.talkWeek===s.week) return '本周已谈';
+  if(s.stats.精力<2) return '精力不足';
+  if(s.schedule.phase!=='planning') return '本周排班已锁定';
+  return '';
+}
+function beginTalk(s,replay=false) {
+  if(s.conversation || !replay && talkBlock(s)) return;
+  const topics=book.topics;
+  const special=topics.find(t=>t.stage && t.stage<=s.stats.亲密度 && !s.seen.includes(t.stage) && (!replay || t.stage===1200));
+  const pool=topics.filter(t=>!t.stage);
+  const topic=special ?? pool[Math.floor(fishRandom(s)*pool.length)];
+  s.conversation={week:s.week,id:topic.id,index:0,replay,before:{...s.stats}};
+  if(!replay) {
+    s.stats.精力-=2;
+    s.talkWeek=s.week;
+  }
+}
+function nextLine(s,cfg) {
+  const c=s.conversation;
+  if(!c) return;
+  const t=book.topics.find(x=>x.id===c.id);
+  if(++c.index<t.lines.length) return;
+  if(t.stage) s.seen.push(t.stage);
+  if(!c.replay) {
+    addValue(s,cfg,'亲密度',100);
+    addValue(s,cfg,'心情',cfg.talkMood);
+    record(s,{id:'talk'},null,{精力:2},c.before);
+  }
+  s.talks.push({...c,stage:t.stage,after:{...s.stats}});
+  s.conversation=null;
+  return c;
+}
+function semester(s) {
+  return {养成:s.final??{ss:qualify(s)},咨询机会:s.consultWeek??null,保底:!!s.guaranteed,谈心次数:s.talks.filter(t=>!t.replay).length,
+    已看:s.seen,补播:s.talks.some(t=>t.replay),剧情:Object.fromEntries([3023,3020,3021,3036,3022].map(id=>[id,done(s,id)])),
+    选择:s.log.filter(r=>r.option).map(r=>r.option),Token:tokenUsage(s)};
 }

@@ -9,11 +9,9 @@ if (debugMode) {
       <h3>主角与肥鱼 · 第 <span id="liveWeek"></span> 周</h3>
       <p>即时生效，当前局数值不会随方案导出。</p>
       <div id="statsInputs"></div>
-      <h3>肥鱼附加事件</h3>
-      <div class="fish-tune"><select id="fishMode" aria-label="触发模式"><option>自动</option><option>必触发</option><option>必不触发</option></select>
-      <input id="fishSeed" aria-label="日程种子" type="number" min="0" max="4294967295" required>
-      <button id="setFishSeed">固定种子</button></div>
-      <p id="fishState"></p>
+      <h3>肥鱼技能经验</h3>
+      <div class="fish-tune"><select id="xpId">${Object.values(book.helps).map(h=>`<option value="${h.id}">${h.id} ${skillNames[h.id]}</option>`).join('')}</select>
+      <button id="xpAdd">经验 +1</button><button id="xpClear">清空</button></div><p id="fishState"></p>
       <h3>测试操作</h3>
       <div class="bar"><input type="number" id="jumpWeek" aria-label="目标周" min="1" max="${term.weeks}" value="2"><button id="jump">跳周</button>
       <button id="restore">恢复到周初</button><button id="redraw">周初重抽</button></div>
@@ -61,17 +59,17 @@ if (debugMode) {
   function slotAudit(r) {
     if (r.reason) return esc(r.reason);
     const rates=['学业','技术','智慧值'].map(k=>k+' ×'+r.growth[k].toFixed(2)).join(' · ');
-    return `${esc(deltaText(r))}<br>${r.extra?esc(r.extra.id+' '+r.extra.name+' · '+helpText(r)):'未触发'}
-      <br>触发率 ${(r.probability*100).toFixed(2)}% · 抽取值 ${r.roll.toFixed(4)} · 肥鱼 ×${r.fish.toFixed(2)} · 心情 ×${r.mood.toFixed(2)}
+    return `${esc(deltaText(r))}<br>${r.extra?esc(r.extra.id+' '+r.ability.name+' Lv.'+r.ability.level+' · '+helpText(r)):'未触发'}
+      <br>帮助 ID ${r.extra?.id??"—"} · 肥鱼 ×${r.fish.toFixed(2)} · 心情 ×${r.mood.toFixed(2)}
       <br>${rates}`;
   }
   function showResults() {
     const {report:r,plan:p}=game;
     const last=game.log.at(-1);
-    const line=l=>`<div class="log">第 ${l.week} 周 · ${l.position?'第 '+l.position+' 格 · ':''}${l.source} · ${l.event} / ${l.option ?? '无选项'} · ${esc(eventById(game,l.event).name)}
+    const line=l=>`<div class="log">第 ${l.week} 周 · ${l.position?'第 '+l.position+' 格 · ':''}${l.source} · ${l.event} / ${l.option ?? '无选项'} · ${l.event==='talk'?'鱼缸谈心':esc(eventById(game,l.event).name)}
       <p>消耗 ${Object.entries(l.cost).map(([k,v])=>k+v).join('、')||'无'}${l.tokens?' · Token 用量 '+l.tokens:''}</p>
       ${keys.filter(k=>l.before[k]!==l.after[k] || l===last).map(k=>k+' '+l.before[k]+' → '+l.after[k]).join(' · ')}</div>`;
-    $('#result').innerHTML=`<h3>第 ${game.week} 周 · 种子 ${game.seed}</h3>${prettyPlan(p)}
+    $('#result').innerHTML=`<details><summary>学期养成与剧情</summary><pre>${esc(JSON.stringify(semester(game),null,2))}</pre></details><h3>第 ${game.week} 周 · 种子 ${game.seed}</h3>${prettyPlan(p)}
       <p>可重复抽中 ${r.repeat.join('、')||'无'}，剩余 ${game.week in p.slots?game.count-r.repeat.length:0} 个名额</p>
       <p>非重复抽中 ${r.once.join('、')||'无'}，本周 ${r.quota} 个名额，剩余 ${r.remaining}，顺延至下周 ${game.carry}</p>
       <h3>周日程 · ${game.schedule.phase==='off'?'特殊周':game.schedule.phase==='planning'?'规划中':'执行中'}</h3>
@@ -87,7 +85,7 @@ if (debugMode) {
       <details><summary>行动日志（${game.log.length}）</summary>${[...game.log].reverse().map(line).join('')}</details>
       <details><summary>完成记录</summary>${game.completed.map(c=>'第 '+c.week+' 周 · '+c.id+(c.mock?' 模拟':'')).join('<br>')}</details>`;
   }
-  const presets=new Map(JSON.parse(localStorage.getItem('qtalk.v4.presets') ?? '[]'));
+  const presets=new Map(JSON.parse(localStorage.getItem('qtalk.v6.presets') ?? '[]'));
   function presetList() {
     $('#presets').replaceChildren(...Array.from(presets.keys(),n=>new Option(n,n)));
   }
@@ -109,6 +107,7 @@ if (debugMode) {
     for (let i=2;i<milestones.length;i++) {
       if (cfg['threshold.'+i]<=cfg['threshold.'+(i-1)]) return '段位门槛必须逐级升高';
     }
+    if(cfg['threshold.6']!==1200) return 'SSS 门槛应为 1200';
     if (cfg.first>cfg.last || rules(cfg).some(e=>e.lo>e.hi)) return '起始周不能晚于结束周';
     if (attributes.some(k=>cfg['min.'+k]>cfg['max.'+k])) return '属性下限超过上限';
   }
@@ -117,7 +116,7 @@ if (debugMode) {
     if (err) {feedback(err); renderFields(); return;}
     overrides=values;
     config={...defaults,...values};
-    localStorage.setItem('qtalk.v4.config',JSON.stringify(values));
+    localStorage.setItem('qtalk.v6.config',JSON.stringify(values));
     game.stats.精力=Math.min(game.stats.精力,config.cap);
     feedback('参数已保存，按各项标注时间生效。');
     renderFields();
@@ -127,7 +126,7 @@ if (debugMode) {
     const n=$('#presetName').value.trim();
     if (!n) return feedback('请填写方案名称');
     presets.set(n,overrides);
-    localStorage.setItem('qtalk.v4.presets',JSON.stringify([...presets]));
+    localStorage.setItem('qtalk.v6.presets',JSON.stringify([...presets]));
     presetList();
     $('#presets').value=n;
     feedback('已保存 '+n);
@@ -172,7 +171,6 @@ if (debugMode) {
     buckets.get(id).push(f);
   }
   function previewBill(id) {
-    if (config[id+'.affinity']!==undefined) return {summary:'亲密度 +'+config[id+'.affinity'],error:''};
     return eventById(game,id)?.schedule ? quoteSchedule(game,config,id) : quoteAction(game,config,id);
   }
   function renderFields() {
@@ -229,19 +227,21 @@ if (debugMode) {
   $('#statsInputs').innerHTML=keys.map(k=>`<label>${k} · ${unit(k)}<input type="number" data-stat="${k}"><small></small></label>`).join('');
   $('#statsInputs').onchange=e=>{
     const el=e.target,k=el.dataset.stat;
-    game.stats[k]=limit(game,config,k,Math.round(Number(el.value)));
-    el.value=game.stats[k];
+    setPanel(game,config,k,Number(el.value));
+    el.value=fmt(game.stats[k]);
     unlock(game);
     updateView();
   };
-  $('#fishMode').onchange=e=>apply({...overrides,fishMode:e.target.value});
-  $('#setFishSeed').onclick=()=>{
-    const input=$('#fishSeed');
-    if (!input.reportValidity()) return;
-    game.fishRng=input.valueAsNumber;
-    apply({...overrides,fishSeed:game.fishRng});
-    feedback('已固定日程种子，从下一次抽取开始。');
-  };
+  function tuneXp(clear) {
+    const id=+$('#xpId').value;
+    if(clear) {
+      game.flows.push({week:game.week,id,source:'调试重置',count:-game.xp[id],before:skill(game,id).level,after:0});
+      game.xp[id]=0;
+    } else give(game,id,1,'调试',true);
+    updateView();
+  }
+  $('#xpAdd').onclick=()=>tuneXp(false);
+  $('#xpClear').onclick=()=>tuneXp(true);
   $('#jump').onclick=()=>{
     if (!$('#jumpWeek').reportValidity() || !$('#jumpWeek').value) return;
     changeWeek(+$('#jumpWeek').value);
@@ -312,18 +312,14 @@ if (debugMode) {
   $('#simulatePre').onclick=onEvent(e=>simulate(pieces(e.pre).map(Number)));
   window.refreshDebug=()=>{
     $('#liveWeek').textContent=game.week;
-    $('#fishMode').value=config.fishMode;
-    if (document.activeElement!==$('#fishSeed')) $('#fishSeed').value=config.fishSeed;
-    const r=game.schedule.active;
-    $('#fishState').textContent=showingSlot()
-      ? `第 ${r.position} 格 · ${r.extra?.name ?? '未触发'} · 概率 ${(r.probability*100).toFixed(2)}% · 肥鱼 ×${r.fish.toFixed(2)} · 心情 ×${r.mood.toFixed(2)}`
-      : '每格独立抽取，模式从下一格生效。';
-    const locked=game.schedule.phase==='playing';
-    for (const el of side.querySelectorAll('#force,#simulate,#simulatePre,[data-stat]')) el.disabled=locked;
+    $('#fishState').textContent=Object.entries(game.xp).map(([id,n])=>skillNames[id]+' Lv.'+skill(game,id).level+' · '+n+'经验').join(' · ')+
+      '　智慧 '+milestones[rank(game)]+' · '+(game.firstGift?'本周已加赠':'本周未加赠');
+    const locked=game.schedule.phase==='playing' || !!game.conversation;
+    for (const el of side.querySelectorAll('#force,#simulate,#simulatePre,#xpAdd,#xpClear,[data-stat]')) el.disabled=locked;
     for (const el of side.querySelectorAll('[data-stat]')) {
       const k=el.dataset.stat;
-      if (el!==document.activeElement) el.value=game.stats[k];
-      el.nextElementSibling.textContent='周初 '+opening.stats[k];
+      if (el!==document.activeElement) el.value=fmt(game.stats[k]);
+      el.nextElementSibling.textContent=growKeys.includes(k)?milestones[rank(game,k)]+' · '+fmt(game.progress[k])+' 进度':'周初 '+fmt(opening.stats[k]);
       el.title='周初 '+opening.stats[k]+' · 来自测试存档 · 立即生效';
     }
     if (!$('#result').hidden) showResults();

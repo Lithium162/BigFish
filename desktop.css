@@ -31,6 +31,8 @@ svg,i[data-icon] { width:1.3em; height:1.3em; display:block; flex:none }
 .pet { position:absolute; right:16.7rem; bottom:0; width:17rem; height:21rem; border-radius:38% }
 .pet::before { content:""; position:absolute; bottom:.93rem; left:29%; width:42%; height:.95rem; background:radial-gradient(ellipse,#18366659,transparent 70%) }
 .pet canvas { position:relative; display:block; width:100%; height:100%; pointer-events:none }
+.surface > .pet:focus-visible { outline:none }
+.surface > .pet:focus-visible canvas { filter:drop-shadow(0 0 .25rem white) }
 .pet:disabled { visibility:hidden }
 .apps { position:absolute; top:3%; left:var(--edge); display:flex; flex-direction:column; gap:.7rem }
 .shortcut { display:grid; justify-items:center; align-content:center; width:6.1rem; font-size:.81rem; gap:.34rem; border-radius:.38rem; padding:.42rem 0 }

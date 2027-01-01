@@ -243,6 +243,7 @@
     }
 
     react(event) {
+      if (this.inert) return;
       const { x, y } = event.detail ? this.track(event) : { x: 877, y: 358 };
       this.touched = this.time;
       this.pat = y < 275 && x > 564 && x < 1111;

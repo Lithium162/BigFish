@@ -4,7 +4,7 @@ const resources = ['精力'];
 const attributes = ['心情','学业','技术','亲密度','智慧值'];
 const keys = [...resources,...attributes];
 const unit = () => '点';
-const initialValues = {精力:8,心情:60,学业:20,技术:20,亲密度:0,智慧值:25};
+const initialValues = {精力:6,心情:60,学业:20,技术:20,亲密度:0,智慧值:25};
 const trial = {
   3012:[1,{学业:5}], 3013:[1,{心情:5}], 3014:[1,{技术:5}],
   4013:[1,{技术:4,心情:1}], 4014:[2,{技术:9}],
@@ -37,21 +37,23 @@ field(planGroup,'first','随机起始周',2,'周','下局',weekRange);
 field(planGroup,'last','随机结束周',14,'周','下局',weekRange);
 field(planGroup,'count','可重复抽取数',1,'个/周','下局',{source:'系统设计'});
 field(planGroup,'moodBase','日程标准心情',60,'点','下一格');
-field(planGroup,'moodRate','心情每点影响学业、技术',1,'%','下一格',{step:'any'});
-field(planGroup,'fishSeed','肥鱼随机种子',20261220,'整数','下局',{max:4294967295});
-field(planGroup,'fishMode','肥鱼帮助','自动','模式','下一格',{list:['自动','必触发','必不触发']});
-field(planGroup,'fishBase','基础触发率',10,'%','下一格',{step:'any',max:100});
-field(planGroup,'fishRate','亲密度平方根系数',2,'%','下一格',{step:'any'});
-field(planGroup,'fishDivisor','智慧值平方根除数',30,'点','下一格',{min:1,step:'any'});
-field(planGroup,'referenceGain','参考单次收益',25,'点','下一格',{min:1});
-field(planGroup,'referenceCount','参考次数',8,'次','下一格',{min:1});
+field(planGroup,'moodRate','心情每点影响学业、技术',0.65,'%','下一格',{step:'any'});
+field(planGroup,'fishDivisor','帮助半效智慧值',50,'点','下一格',{min:1});
+field(planGroup,'deepGain','S 深度学习',2,'进度','下一格');
+for (let level=1;level<=5;level++) {
+  field(planGroup,'skillScale.'+level,'技能 Lv.'+level+' 增益比例',level/5,'倍','下一格',{step:'any',min:0});
+}
+field(planGroup,'boostMax','SSS 额外增益',1.2,'倍','下一格',{step:'any'});
+field(planGroup,'talkMood','谈心心情奖励',5,'点','读完时');
 const milestones=['D','C','B','A','S','SS','SSS'];
 for (let i=1;i<milestones.length;i++) {
   field(planGroup,'threshold.'+i,milestones[i]+' 段门槛',Math.ceil(1200*i*i/36),'点','下一格',{min:1});
 }
-for (const extra of Object.values(book.extras ?? {}).flat()) {
-  field(actionGroup,extra.id+'.affinity','亲密度奖励',extra.affinity,'点','下一格',
-    {item:extra.id+' '+extra.name,source:'日程事件表'});
+for (const h of Object.values(book.helps)) {
+  for (const [k,v] of Object.entries(h.rates)) {
+    field(planGroup,h.id+'.rate.'+k,k+'帮助系数',v,'倍','下一格',
+      {step:'any',item:h.id+' '+h.name,source:'帮助参数'});
+  }
 }
 const eventTitle = e => e.id+' '+(e.schedule?.name ?? e.name);
 for (const e of book.events) {
@@ -79,12 +81,13 @@ for (const a of [...book.events.filter(e=>!e.chat || e.schedule),...book.choices
     field(actionGroup,a.id+'.'+prop,label,v ?? base,unit,'下次执行',{item,min,source:v==null?'试玩':baseAction.loc});
   }
   actionField('require',a.schedule?'日程基础条件':'选择条件','',a.name?null:a.condition,'表达式');
+  if (book.rewards[a.id]?.id) actionField('xp','技能经验',1,book.rewards[a.id].count,'点',1);
   actionField('cost.精力','精力消耗',energy,baseAction.cost.精力,'点');
   actionField('cost.Token','Token 用量',0,baseAction.cost.Token,'个');
   for (const k of keys) actionField('gain.'+k,k+'变化',gain[k] ?? 0,baseAction.gain[k],unit(k),-1000000);
 }
 field(displayGroup,'speed','播放倍率',1,'倍','下一条',{step:'any',min:0.05});
-field(displayGroup,'instant','即时显示',false,'开关','下一条');
+field(displayGroup,'instant','禁用 Qtalk 输入延迟',false,'开关','立即');
 field(displayGroup,'stay','提示气泡停留',3000,'毫秒','下次交互');
 field(displayGroup,'motion','过渡时长',180,'毫秒','下次交互');
 field(displayGroup,'tips','结算提示',true,'开关','下次交互');

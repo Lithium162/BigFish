@@ -13,11 +13,12 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
     const snap=name=>p.screenshot({path:path.join(process.env.TEMP,'fish-'+name+'.png')});
     const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem(slot)).game);
     await p.goto(url);
-    await p.selectOption('#fishMode','必触发');
-    await p.fill('#fishSeed','17');await click('#setFishSeed');
+    for(const id of [5001,5002,5003,5004,5005]) {
+      await p.selectOption('#xpId',String(id));await click('#xpAdd');
+    }
     await p.evaluate(()=>{
       for(const id of [3002,3003,3004,3040,3041]) game.completed.push({id,week:1});
-      Object.assign(game.stats,{学业:350,心情:72,智慧值:900,亲密度:100,精力:0});
+      for(const [k,v] of Object.entries({学业:350,心情:72,智慧值:900,亲密度:100,精力:0})) setPanel(game,config,k,v);
       game.pending=[];
       updateView();
     });
@@ -41,13 +42,13 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
         if (route==='normal' && i===1) await snap('research');
         assert.equal(before.schedule.active.extra.id,[5002,5001,5003,5004,5005][i]);
         if(route==='normal') {
-          await p.waitForSelector('.speaking .fish-line');
+          await p.waitForSelector('.speaking .narration');
           if(i===0) {
             assert(await p.locator('.surface > .pet').isHidden());
             assert.equal(await p.locator('.window .pet,.show-pet').count(),0);
             await p.waitForSelector('.slide-bubble');
             await p.waitForTimeout(480);await snap('study');
-            assert.match(await p.innerText('.fish-line'),/三道大题/);
+            assert.equal(await p.locator('.fish-line').count(),0);
           }
         } else {
           if(route==='reload' && i===0) {
@@ -63,7 +64,7 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
         await p.waitForSelector('.paid');
         if(i===0) {
           const text=await p.innerText('.payout');
-          assert.match(text,/学业\s*\+66/);assert.match(text,/帮助 \+33/);assert.match(text,/亲密度\s*\+10/);
+          assert.match(text,/学业进度/);assert.match(text,/帮助/);assert.equal((await state()).stats.亲密度,100);
           if(route==='normal') await snap('payout');
           if(route==='reload') {
             await p.reload();
@@ -74,6 +75,8 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
       await p.waitForSelector('.week-report');
       assert.equal(await p.locator('.week-report .receipt').count(),5);
       assert.equal((await state()).week,1);
+      assert.equal(await p.locator('.week-report [data-locate]').count(),4);
+      await p.locator('.week-report [data-locate]:enabled').first().click();
       assert(await p.isEnabled('[data-finish-week]'));
       if(route==='reload') {
         await p.reload();

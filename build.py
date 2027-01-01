@@ -42,7 +42,7 @@ def read_tables(path):
                 for e in xml("xl/_rels/workbook.xml.rels")}
         for sheet in xml("xl/workbook.xml").find("{*}sheets"):
             name = sheet.get("name")
-            if name not in ("人物表", "会话表", "对话事件表", "浏览器事件表", "日程事件表", "对话表", "选项表"):
+            if name not in ("养成投放", "鱼缸话题", "帮助参数", "人物表", "会话表", "对话事件表", "浏览器事件表", "日程事件表", "对话表", "选项表"):
                 continue
             rid = next(v for k, v in sheet.items() if k.endswith("}id"))
             rows = tables[name] = []
@@ -51,9 +51,9 @@ def read_tables(path):
                 cells = {c.get("r").rstrip("0123456789"): value(c) for c in r}
                 if name == "日程事件表" and cells.get("A") == "附加事件ID":
                     rows = tables["附加事件"] = []
-                    header = cells
+                    header = {k:("场景文本" if v=="场景短句" else v) for k,v in cells.items()}
                 elif r.get("r") == "1":
-                    header = cells
+                    header = {k:("场景文本" if v=="场景短句" else v) for k,v in cells.items()}
                 elif any(cells.values()):
                     rows.append((f"{name} 第 {r.get('r')} 行", {h: cells.get(k, "") for k, h in header.items()}))
     return tables
@@ -72,6 +72,12 @@ def load_sources(story=BOOK, rewrite=REWRITE):
                "会话ID": "", "起始节点": "", "可重复": "是", "权重": "", "触发方式": "主动"})
         for loc, r in tables["日程事件表"]
     ]
+    for i, title, week, pre in [(3061,"查阅模型调优教程",2,"3040"),(3062,"浏览插件开发社区",9,"3041")]:
+        tables["事件表"].append(("养成投放 · "+str(i), {"事件ID":str(i),"事件名称":title,"会话ID":"","起始周":str(week),
+            "结束周":"15","权重":"","前置事件":pre,"前置条件":"","起始节点":"","可重复":"是","类型":"浏览器事件","子类型":"","触发方式":"主动"}))
+    opts = tables["选项表"]
+    base = next(row for _,row in opts if row["选项ID"]=="4013")
+    opts.append(("选项表 · 智慧 C",dict(base,选项ID="4069",回复内容="让肥鱼一起检查测试脚本。",选择条件="智慧值>=34")))
     tables["事件表"].sort(key=lambda item: item[1]["事件ID"])
     return tables
 
@@ -166,6 +172,7 @@ def compile_data(tables):
                 amount = row[stat].strip() or "0"
                 check(re.fullmatch(r"[+-]?\d+", amount), f"{stat}需为整数")
                 gain[stat] = int(amount)
+            if i in (3015,3016): gain["智慧值"]={3015:35,3016:45}[i]
             schedules[i] = dict(loc=loc, name=required("日程名称"), category=category,
                                 unlock=number("解锁事件ID", 1), cost={}, gain=gain)
         extras, extra_ids = {}, set()
@@ -178,8 +185,8 @@ def compile_data(tables):
             target = number("可触发日程ID", 1)
             check(target in schedules, f"日程事件表不存在日程 {target}")
             extras.setdefault(target, []).append(dict(
-                id=i, name=required("附加事件名称"), scene=required("场景短句"),
-                line=required("肥鱼台词"), expression=required("表情名"), affinity=number("亲密度")))
+                id=i, name=required("附加事件名称"), scene=required("场景文本"),
+                line=row["肥鱼台词"].strip(), expression=required("表情名")))
         for loc, row in tables["事件表"]:
             i = unique("事件ID", events)
             loc += f" · 事件 {i}"
@@ -243,7 +250,50 @@ def compile_data(tables):
         check(option["to"] in reached, "选项没有通往 END 的出口", option["loc"])
     for i in nodes:
         check(str(i) in reached, f"节点 {i} 无出口", nodes[i][-1]["loc"])
-    return dict(extras=extras, people=people, chats=chats, events=list(events.values()), nodes=nodes, choices=list(choices.values()))
+    by_help = {}
+    for target, lines in extras.items():
+        for item in lines:
+            by_help[item["id"]] = dict(target=target, **item)
+    check(set(by_help)==set(range(5001,5006)), "帮助绑定不完整", "日程事件表")
+    rewards, topics, params = {}, {}, {}
+    try:
+        for loc,row in tables["帮助参数"]:
+            i=unique("帮助ID", params)
+            check(i in by_help, "未知帮助ID")
+            check(by_help[i]["target"]==number("日程ID"), "日程ID绑定错误")
+            thresholds=[number("等级"+str(level)) for level in range(1,6)]
+            check(0<thresholds[0] and all(a<b for a,b in zip(thresholds,thresholds[1:])), "等级门槛须为递增正整数")
+            by_help[i]["thresholds"]=thresholds
+            params[i]={}
+            for key in ["学业","技术","心情","智慧值","A技术"]:
+                raw=row[key] or "0"
+                check(re.fullmatch(r"\d+(?:\.\d+)?",raw), f"{key}系数错误")
+                params[i][key]=float(raw)
+            by_help[i]["rates"]=params[i]
+        check(params.keys()==by_help.keys(),"缺少帮助系数")
+        for loc,row in tables["养成投放"]:
+            i=unique("来源ID",rewards)
+            check(i in choices or i in events and events[i]["type"]=="浏览器事件","未知来源ID")
+            check(bool(row["帮助ID"])==bool(row["份数"]),"帮助ID 与份数须同时填写")
+            aid=number("帮助ID") if row["帮助ID"] else 0
+            check(not aid or aid in by_help,"未知帮助ID")
+            obj=choices.get(i) or events[i]
+            obj["cost"].setdefault("精力",number("精力"))
+            for k,v in amounts("获得效果",STATS).items():
+                obj["gain"].setdefault(k,v)
+            rewards[i]=dict(id=aid,count=number("份数",1) if aid else 0)
+        for loc,row in tables["鱼缸话题"]:
+            i=number("话题ID",1)
+            stage=number("门槛")
+            check(stage in range(0,1201,200),"门槛无效")
+            t=topics.setdefault(i,dict(id=i,stage=stage,lines=[]))
+            check(t["stage"]==stage and number("行序")==len(t["lines"])+1,"话题行序或门槛错误")
+            t["lines"].append([required("说话人"),required("台词")])
+        check(sorted(t["stage"] for t in topics.values() if t["stage"])==list(range(200,1201,200)) and any(not t["stage"] for t in topics.values()),"缺少特殊门槛或普通话题")
+    except (ValueError,KeyError) as error:
+        if str(error).startswith(loc): raise
+        raise ValueError(f"{loc} · {error}") from error
+    return dict(rewards=rewards,topics=list(topics.values()),helps=by_help,extras=extras, people=people, chats=chats, events=list(events.values()), nodes=nodes, choices=list(choices.values()))
 
 
 def export(path=BOOK, output=OUTPUT, rewrite=REWRITE):

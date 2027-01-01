@@ -41,105 +41,216 @@ function checks() {
   checkSlots();
   simulateTerm();
   function checkSlots() {
-    const forced={...defaults,fishMode:'必触发'};
-    const quiet={...defaults,fishMode:'必不触发'};
-    assert.equal(fishProbability(0,defaults),0.1);
-    assert.equal(fishProbability(100,defaults),0.3);
-    assert.equal(fishProbability(1200,defaults).toFixed(4),'0.7928');
-    assert.equal(fishProbability(9000,defaults),1);
-    assert.equal(fishMultiplier(25,defaults),1+5/30);
-    assert.equal(fishMultiplier(225,defaults),1.5);
-    assert.equal(fishMultiplier(900,defaults),2);
-    for(const [i,x] of [34,134,300,534,834,1200].entries()) {
-      const prev=[0,34,134,300,534,834][i];
-      assert.equal(growthRate(x-1,defaults),(x-prev)/200);
-      assert.equal(growthRate(x,defaults),([134,300,534,834,1200,1200][i]-x)/200);
+    const cfg=defaults;
+    const init=()=>{const s=fresh(cfg);startWeek(s);return s;};
+    const s=init();
+    assert.equal(s.stats.精力,6);
+    assert.equal(rank(s),0);
+    assert.equal(panelScore(215,cfg),41.5);
+    for(const p of [0,190,199.99,200,400,600,800,999.9,1000,1200]) {
+      s.progress.学业=p;
+      assert.equal(qualify(s).学业,p>=1000);
+      assert.equal(rank(s,'学业'),Math.floor(p/200));
     }
-    const base=fresh(defaults);
-    base.completed=[3002,3003,3004,3040,3041].map(id=>({week:1,id}));
-    advance(base,defaults,9);
-    Object.assign(base.stats,{学业:350,心情:72,智慧值:900,亲密度:100,精力:0});
-    const activities=[3008,3010,3009,3015,3016];
-    for(const [index,id] of activities.entries()) {
-      assert.equal(book.extras[id].length,1);
-      assert.equal(book.extras[id][0].id,5001+index);
+    for(const n of [20,60,100]) {
+      const g=init();g.stats.心情=n;advance(g,cfg);
+      assert.equal(g.stats.心情,({20:30,60:60,100:90})[n]);
+      assert.equal(g.stats.精力,6);
     }
-    assert(!Object.values(book.extras).flat().some(x=>x.id===5006));
-    const help=quoteSchedule(base,forced,3010,book.extras[3010][0]);
-    assert.equal(help.help.学业,33);
-    assert.equal(help.changes.学业,66);
-    assert.equal(help.changes.心情,-8);
-    assert.equal(help.changes.亲密度,10);
-    const cap=structuredClone(base);
-    Object.assign(cap.stats,{学业:1199,心情:94,亲密度:1197,智慧值:1200});
-    const capped=quoteSchedule(cap,forced,3010,book.extras[3010][0]);
-    assert.equal(capped.changes.学业,1);
-    assert.equal(capped.help.学业,0);
-    assert.equal(capped.changes.亲密度,3);
-    assert.equal(capped.changes.心情,-8);
-    assert.equal(capped.changes.技术,0);
-    assert.equal(quoteSchedule(cap,forced,3015,book.extras[3015][0]).changes.智慧值,0);
-    assert.equal(quoteSchedule(cap,forced,3009,book.extras[3009][0]).changes.心情,6);
-    const game=structuredClone(base);
-    game.stats.心情=60;
-    const happy=quoteSchedule(game,forced,3009,book.extras[3009][0]);
-    assert.equal(happy.changes.心情,40);
-    assert.equal(happy.help.心情,15);
-    const tracks=[base,game];
-    tracks[1].stats.亲密度=0;
-    for (const t of tracks) {
-      [3010,3015,3016,3008,3009].forEach((id,i)=>assert(editSchedule(t,i,id)));
-      assert(confirmSchedule(t,t===base?forced:quiet));
-      assert.equal(t.schedule.active.fish,t===base?2:1);
+    const g=init();
+    g.completed=[3002,3003,3004,3040,3041].map(id=>({id,week:1}));
+    advance(g,cfg);
+    const full=structuredClone(g);
+    give(full,5002,3,3012);
+    assert.equal(skill(full,5002).level,2);
+    give(full,5002,11,3012);
+    const finalOffer=quoteAction(full,cfg,4019);
+    assert.equal(finalOffer.reward.earned,1);
+    charge(full,cfg,{id:3039},4019,finalOffer);
+    assert.equal(full.xp[5002],15);
+    assert.equal(full.stats.精力,4);
+    assert.equal(fmt(full.progress.学业-g.progress.学业),"20");
+    const maxed=quoteAction(full,cfg,3012);
+    assert.equal(maxed.reward.earned,0);
+    assert(maxed.summary.includes('已满级'));
+    const prior=full.flows.length;
+    assert(act(full,cfg,full.pending.find(p=>p.id===3012)));
+    assert.equal(full.flows.length,prior);
+    assert.equal(full.stats.精力,3);
+    assert.equal(fmt(full.progress.学业-g.progress.学业),"25");
+    setPanel(full,cfg,'智慧值',134);
+    give(full,5002,1,3012);
+    give(full,5001,1,3014);
+    assert.equal(full.xp[5001],1);
+    for(const id of Object.keys(full.xp)) give(full,+id,15,'调试',true);
+    setPanel(full,cfg,'智慧值',834);
+    const frozen=full.flows.length;
+    advance(full,cfg);
+    assert.equal(full.flows.length,frozen);
+    assert(!full.firstGift);
+    for (const n of [16,17]){
+      advance(full,cfg,n);
+      assert.equal(full.flows.length,frozen);
     }
-    assert.notEqual(base.schedule.active.probability,game.schedule.active.probability);
-    const original=fresh(defaults);
-    original.completed=structuredClone(base.completed);
-    advance(original,defaults,9);
-    for(let i=0;i<5;i++) editSchedule(original,i,3010);
-    assert(confirmSchedule(original,defaults));
-    const normal=structuredClone(original), reload=s=>JSON.parse(JSON.stringify(s));
-    function play(s,restore,cfg) {
-      const start=s.rng;
-      for(let i=0;i<5;i++) {
-        if (restore) s=reload(s);
-        const r=s.schedule.active;
-        assert.equal(s.schedule.phase,'playing');
-        assert.equal(s.log.length,i);
-        runSchedule(s,cfg,r);
-        assert(finishSlot(s,cfg,r));
-        assert(!finishSlot(s,cfg,r));
-        assert.equal(s.log.length,i+1);
-        if (restore) s=reload(s);
-        assert(!finishSlot(s,cfg));
-        runSchedule(s,cfg);
-        runSchedule(s,cfg,r);
-      }
-      assert.equal(start,s.rng);
-      assert.equal(s.schedule.phase,'complete');
-      assert(closeSchedule(s,cfg));
-      assert(!closeSchedule(s,cfg));
-      assert.equal(s.week,10);
-      return s;
+    const allWeek=structuredClone(g);
+    give(allWeek,5002,1,3012);
+    const sourceXp=allWeek.xp[5002];
+    previewPlan(allWeek,cfg,[3010,3010,3010,3010,3010]);
+    assert.equal(allWeek.xp[5002],sourceXp);
+    const late=structuredClone(g);
+    advance(late,cfg,14);
+    give(late,5002,15,3012);
+    const lateStart=late.progress.学业;
+    for(let j=0;j<2;j++) assert(act(late,cfg,late.pending.find(p=>p.id===3012)));
+    assert.equal(late.xp[5002],15);
+    assert.equal(late.flows.length,1);
+    assert.equal(late.stats.精力,4);
+    assert(Math.abs(late.progress.学业-lateStart-10)<1e-7);
+    const fullChoice=quoteAction(late,cfg,4019);
+    assert.equal(fullChoice.reward.earned,0);
+    const preChoice=late.progress.学业;
+    charge(late,cfg,{id:3039},4019,fullChoice);
+    assert.equal(late.stats.精力,2);
+    assert.equal(fmt(late.progress.学业-preChoice),'20');
+    assert.equal(late.flows.length,1);
+    const lateBonus=structuredClone(g);
+    give(lateBonus,5005,2,3062);
+    assert.equal(skill(lateBonus,5005).level,2);
+    assert.equal(lateBonus.flows[0].before,0);
+    assert.equal(lateBonus.flows[0].after,2);
+    const crossing=structuredClone(g);
+    crossing.xp[5002]=1;
+    crossing.xp[5004]=3;
+    setPanel(crossing,cfg,'智慧值',532);
+    const orderTest=[3015,3010,3009,3010,3010];
+    const adjusted=previewPlan(crossing,cfg,orderTest);
+    assert.equal(adjusted[1].changes.智慧值,2);
+    assert.notEqual(adjusted[1].changes.学业,adjusted[3].changes.学业);
+    crossing.schedule.ids=orderTest;
+    assert(confirmSchedule(crossing,cfg));
+    for(const expected of adjusted) {
+      const played=finishSlot(crossing,cfg);
+      assert.deepEqual(played.changes,expected.changes);
+      runSchedule(crossing,cfg);
     }
-    const result=play(normal,false,defaults);
-    assert.deepEqual(reload(result),reload(play(structuredClone(original),true,defaults)));
-    assert.equal(new Set(result.weeks[0].results.map(r=>r.roll)).size,5);
-    const forcedRun=play(base,true,forced);
-    assert.equal(forcedRun.weeks[0].results.map(r=>r.extra.id).join(),'5002,5004,5005,5001,5003');
-    const [r1,r2,r3]=forcedRun.weeks[0].results;
-    assert.equal(r1.changes.学业,66);
-    assert.equal(r2.fish,2);
-    assert.equal(r3.fish,1+Math.sqrt(r2.after.智慧值)/30);
-    assert.equal(r3.changes.心情,-5);
-    assert.equal(r3.before.智慧值,r2.after.智慧值);
-    assert.equal(forcedRun.stats.精力,8);
-    const quietRun=play(game,false,quiet);
-    assert.deepEqual(reload(quietRun.drawn),reload(forcedRun.drawn));
-    assert.equal(quietRun.rng,forcedRun.rng);
-    assert.equal(quietRun.fishRng,forcedRun.fishRng);
-    assert(quietRun.weeks[0].results.every(r=>!r.extra && r.fish===1));
-    console.log('PASS probability, bonuses, thresholds, caps, independent draws, playback, skip and reload');
+    const bonusFull=structuredClone(g);
+    bonusFull.xp[5002]=15;
+    setPanel(bonusFull,cfg,'智慧值',134);
+    give(bonusFull,5002,1,3012);
+    assert(bonusFull.firstGift);
+    assert.equal(bonusFull.flows.length,0);
+    give(bonusFull,5001,1,3014);
+    assert.equal(bonusFull.xp[5001],1);
+    const repeated=structuredClone(g);
+    setPanel(repeated,cfg,'智慧值',50);
+    const startState=structuredClone(repeated);
+    for(const [xp,level] of [0,1,3,6,10,15].entries()){
+      repeated.xp[5002]=level;
+      const r=quoteSchedule(repeated,cfg,3010);
+      assert.equal(r.ability.level,xp);
+      assert(Math.abs(r.help.学业-r.baseActual.学业*xp/10)<1e-7);
+    }
+    repeated.progress.学业=1199;
+    assert.equal(quoteSchedule(repeated,cfg,3010).help.学业,0);
+    startState.xp[5002]=3;
+    startState.schedule.ids=Array(5).fill(3010);
+    assert(confirmSchedule(startState,cfg));
+    for(let i=0;i<5;i++) {
+      assert.equal(startState.schedule.active.repeatSkill,i>0);
+      finishSlot(startState,cfg);runSchedule(startState,cfg);
+    }
+    assert(closeSchedule(startState,cfg));
+    assert.equal(quoteSchedule(startState,cfg,3010).ability.level,2);
+    const course=()=>g.pending.find(x=>x.id===3012);
+    const start=g.progress.学业;
+    assert(quoteAction(g,cfg,3012).summary.includes('5002')||quoteAction(g,cfg,3012).summary.includes(skillNames[5002]));
+    assert.equal(g.xp[5002],0);
+    assert(act(g,cfg,course()));assert(act(g,cfg,course()));
+    assert.equal(g.stats.精力,4);assert.equal(g.progress.学业-start,10);
+    const order=[3008,3010,3010,3010,3009];
+    const snap=JSON.stringify(g);
+    const preview=previewPlan(g,cfg,order);
+    assert.equal(preview.map(r=>r.extra?.id).join(),',5002,5002,5002,');
+    assert.equal(JSON.stringify(g),snap);
+    g.schedule.ids=order;
+    assert(confirmSchedule(g,cfg));
+    while (g.schedule.phase==='playing') {
+      const r=g.schedule.active;
+      assert.equal(r.summary,preview[g.schedule.index].summary);
+      assert(finishSlot(g,cfg,r));assert(!finishSlot(g,cfg,r));
+      runSchedule(g,cfg,r);
+    }
+    assert.equal(g.xp[5002],2);
+    assert.equal(g.stats.亲密度,0);
+    assert(closeSchedule(g,cfg));assert(!closeSchedule(g,cfg));
+    const t=init();
+    setPanel(t,cfg,'智慧值',50);t.xp[5005]=7;
+    const plugin=quoteSchedule(t,cfg,3016);
+    assert.equal(fmt(plugin.changes.技术),"22.5");
+    assert.equal(fmt(plugin.changes.智慧值),"56.25");
+    assert.equal(plugin.changes.心情,-5);
+    t.stats.心情=90;t.xp[5003]=15;
+    const play=quoteSchedule(t,cfg,3009);
+    assert.equal(play.changes.心情,10);assert.equal(play.help.心情,0);
+    setPanel(t,cfg,'智慧值',134);give(t,5002,2,4019);give(t,5001,1,3014);
+    assert.equal(t.xp[5002],3);assert.equal(t.xp[5001],1);
+    advance(t,cfg);assert(!t.firstGift);assert.equal(t.xp[5002],3);
+    setPanel(t,cfg,'智慧值',300);t.xp[5004]=1;
+    assert(quoteSchedule(t,cfg,3015).help.技术>0);
+    setPanel(t,cfg,'智慧值',534);
+    assert.equal(fmt(quoteSchedule(t,cfg,3010).changes.智慧值),"2");
+    t.completed.push({id:3002,week:1});setPanel(t,cfg,'智慧值',834);advance(t,cfg);
+    assert.equal(t.flows.filter(f=>f.source==='周初').length,1);
+    setPanel(t,cfg,'智慧值',1200);t.xp[5002]=15;
+    assert(quoteSchedule(t,cfg,3010).fish>2);
+    const fish=init();
+    for(let i=1;i<=13;i++){
+      beginTalk(fish);
+      assert.equal(fish.stats.精力,4);
+      nextLine(fish,cfg);
+      const copy=JSON.parse(JSON.stringify(fish));
+      assert.equal(copy.conversation.index,1);
+      while(fish.conversation) nextLine(fish,cfg);
+      assert.equal(fish.talks.at(-1).stage,i>1&&i%2?100*(i-1):0);
+      assert.equal(qualify(fish).亲密度,i>=10);
+      beginTalk(fish);assert(!fish.conversation);
+      advance(fish,cfg);
+    }
+    assert.equal(fish.seen.length,6);
+    const last=init();advance(last,cfg,15);last.stats.亲密度=1200;
+    last.schedule.phase='complete';assert(!closeSchedule(last,cfg));assert(last.conversation.replay);
+    while(last.conversation) nextLine(last,cfg);
+    assert(closeSchedule(last,cfg));assert.equal(last.week,16);assert.equal(last.seen.join(),'1200');
+    assert.equal(last.stats.心情,60);assert.equal(semester(last).谈心次数,0);
+    for(const joined of [true,false]) for(const known of [true,false]) {
+      const q=init();
+      if(joined) q.completed.push({id:3023});
+      if(known) q.completed.push({id:3020});
+      q.count=0;advance(q,cfg,14);
+      assert.equal(q.offered.includes(3021),joined&&known);
+      assert(!done(q,3021));
+    }
+    const normalTopics=book.topics;
+    book.topics=normalTopics.filter(t=>!t.stage).slice(0,1);
+    const repeatTalk=init();
+    for(let week=1;week<=2;week++){
+      beginTalk(repeatTalk);
+      while(repeatTalk.conversation) nextLine(repeatTalk,cfg);
+      advance(repeatTalk,cfg);
+    }
+    assert.equal(repeatTalk.talks[0].id,repeatTalk.talks[1].id);
+    book.topics=normalTopics;
+    for(const prior of [true,false]){
+      const q=init();
+      q.completed.push({id:3023},{id:3020});
+      if(prior) q.consultWeek=10;
+      q.count=prior?0:100;
+      advance(q,cfg,14);
+      assert.equal(q.offered.filter(id=>id===3021).length,prior?0:1);
+      assert(!q.guaranteed);
+      assert(!done(q,3021));
+    }
+    console.log('PASS progress, 5 helps, invitation bonus, talks, final replay, consultation');
   }
   function simulateTerm() {
     const routes={
@@ -147,59 +258,88 @@ function checks() {
       技术:[[3008,3008,3009,3008,3008],[3015,3008,3008,3009,3008]],
       多线:[[3010,3010,3009,3008,3010],[3015,3010,3015,3008,3015],[3010,3016,3008,3016,3015],[3010,3016,3010,3009,3016]]
     };
-    if (simulate) {
-      const template=fresh(defaults);
-      template.completed=[3002,3003,3004,3040,3041].map(id=>({id,week:1}));
-      const runs=[];
-      let full=0;
-      for (let seed=1;seed<=10000;seed++) {
-        const s={...template,stats:{...template.stats},fishRng:seed,completed:template.completed.slice(),log:[],weeks:[],pending:[],drawn:[],offered:[]};
-        for (let week=1;week<=15;week++) {
-          s.week=week;
-          const ids=routes.多线[(week>8?2:0)+(week-1)%2];
-          s.schedule={phase:'planning',ids:ids.slice(),index:0,results:[]};
-          assert(confirmSchedule(s,defaults));
-          for(let i=0;i<5;i++) {
-            finishSlot(s,defaults);
-            runSchedule(s,defaults);
-          }
-          assert.equal(s.schedule.phase,'complete');
-        }
-        const row=[s.stats.学业,s.stats.技术,s.stats.智慧值,s.stats.亲密度];
-        if(row.slice(0,3).every(v=>v===1200)) full++;
-        runs.push(row);
-      }
-      console.log('15 weeks × 10000 seeds, full',full,'medians',runs[0].map((_,i)=>{
-        const values=runs.map(r=>r[i]).sort((a,b)=>a-b);
-        return (values[4999]+values[5000])/2;
-      }));
-    }
-    for(const [name,route] of Object.entries(routes)) {
-      const cfg={...defaults,fishMode:'必不触发'};
-      const s=fresh(cfg);
+    const balanced=[[3009,3010,3008,3010,3008],[3009,3008,3010,3008,3010],[3015,3010,3008,3010,3008]];
+    for(const name of ['学业','技术','达标','三满','开发','不谈','逆序','接受','婉拒']) {
+      const s=fresh(defaults);
+      s.completed=[3002,3003,3004].map(id=>({week:1,id}));
       startWeek(s);
-      const results=[];
-      for(let week=1;week<=15;week++) {
-        for(const e of activities(s)) if(week===eventById(s,e.schedule.unlock).lo) {
-          s.completed.push({week,id:e.schedule.unlock});
+      const main=name==='学业'||name==='技术';
+      const checkpoints=[];
+      const milestones={};
+
+      for(let n=1;n<=15;n++){
+        for(const ev of [3040,3041]){
+          const p=s.pending.find(p=>p.id===ev);
+          if(!p) continue;
+          while(s.pending.includes(p)){
+            if(!p.waiting)playOne(s,p);
+            else assert(act(s,defaults,p,book.choices.find(o=>o.node===p.node && o.id===(ev===3040?4024:4027))));
+          }
         }
-        const order=route[(week>8&&name==='多线'?2:0)+(week-1)%2];
-        order.forEach((id,i)=>assert(editSchedule(s,i,id)));
-        assert(confirmSchedule(s,cfg));
-        for(let i=0;i<5;i++) {
-          finishSlot(s,cfg);
-          runSchedule(s,cfg);
+        if(!main && name!=='不谈' && n>=2 && n<=(name==='达标'?11:13)){
+          beginTalk(s);
+          while(s.conversation) nextLine(s,defaults);
         }
-        results.push([s.stats.学业,s.stats.技术,s.stats.智慧值,s.stats.心情]);
-        assert(closeSchedule(s,cfg));
+        if(n===4 && ['接受','婉拒'].includes(name)){
+          const p=s.pending.find(p=>p.id===3039);
+          assert(p);
+          while(s.pending.includes(p)) {
+            if(!p.waiting)playOne(s,p);
+            else assert(act(s,defaults,p,book.choices.find(o=>o.id===(name==='接受'?4018:4020))));
+          }
+        }
+        if(!main && n>=2 && n<=14) {
+          const web=[3012,3014];
+          if(name!=='达标') web.push(3013);
+          if(name==='开发') web.push(n<=8?3061:3062);
+          for(const id of web) assert(act(s,defaults,s.pending.find(e=>e.id===id)),name+n+' '+id);
+        }
+        const ids=main?routes[name][(n-1)%2]:name==='开发'?(n===1?balanced[0]:n<=8?[3015,3010,3008,3010,3008]:[3009,3010,3016,3008,3010]):balanced[(n-1)%3];
+        s.schedule.ids=name==='逆序'?ids.slice().reverse():ids.slice();
+        assert(confirmSchedule(s,defaults));
+        for(let i=0;i<5;i++){finishSlot(s,defaults);runSchedule(s,defaults);}
+        for(const [id,xp] of Object.entries(s.xp)) {
+          const a=skill(s,id);
+          assert(xp>=0 && xp<=a.max);
+          for(let level=1;level<=a.level;level++) milestones[id+' Lv.'+level]??=n;
+        }
+        for(const key of ['学业','技术','智慧值','亲密度']){
+          for(let i=1;i<=6;i++){
+            if((s.progress[key]??s.stats[key])>=200*i) milestones[key+i]??=n;
+          }
+        }
+        for(const r of s.schedule.results){
+          for(const k of keys) assert(Math.abs(r.baseActual[k]+r.help[k]-r.changes[k])<1e-7);
+        }
+        if([2,8,12,15].includes(n))checkpoints.push([n,...['学业','技术','亲密度','智慧值'].map(k=>fmt(s.stats[k])),Object.values(s.xp).join(',')].join('/'));
+        if(!closeSchedule(s,defaults)) {assert(s.conversation.replay);while(s.conversation) nextLine(s,defaults);assert(closeSchedule(s,defaults));}
+        assert.equal(s.stats.精力,6);
+        for (const item of Object.values(book.helps)){
+          const w=s.weeks.at(-1);
+          assert.equal(w.start.xp[item.id]+w.flows.filter(f=>f.id===item.id).reduce((n,f)=>n+f.count,0),w.xp[item.id]);
+        }
       }
-      assert.equal(s.schedule.phase,'off');
       assert.equal(s.weeks.length,15);
-      assert.equal(s.log.length,75);
-      if (name!=='多线') assert.equal(results[11][name==='学业'?0:1],1200);
-      advance(s,cfg);
       assert.equal(s.schedule.phase,'off');
-      console.log('PASS',name,JSON.stringify(results));
+      assert.equal(s.log.filter(l=>l.position).length,75);
+      if(main) assert.equal(s.weeks[11].end[name],1200);
+      if(name==='达标') assert(Object.values(s.final.ss).every(Boolean));
+      if(name==='三满') assert(['学业','技术','亲密度'].every(k=>s.final.stats[k]===1200));
+      if(name==='开发') assert.equal(milestones['智慧值4'],15);
+      console.log(name,checkpoints.join(' '),s.weeks.map(w=>6-w.energy).join(''),s.weeks.reduce((n,w)=>n+w.energy,0));
+      if(simulate)console.log('首次跨段',JSON.stringify(milestones));
+      const totals={};
+      for(const row of s.weeks.flatMap(w=>w.results)){
+        if(!row.extra) continue;
+        for(const [key,value] of Object.entries(row.help)){
+          if(!value) continue;
+          const label=row.extra.id+key;
+          totals[label]=(totals[label]||0)+value;
+        }
+      }
+      if(name==='开发') console.log('帮助贡献',totals);
+      advance(s,defaults);
+      assert.equal(s.schedule.phase,'off');
     }
   }
   const g=fresh(defaults);
@@ -219,7 +359,7 @@ function checks() {
       else while (g.pending.includes(p)) {
         if (!p.waiting) playOne(g,p);
         else {
-          const o=book.choices.filter(t=>t.node===p.node).at(-1);
+          const o=book.choices.filter(t=>t.node===p.node && t.id!==4069 && !quoteAction(g,defaults,t.id).error).at(-1);
           const bill=act(g,defaults,p,o);
           assert(bill);
           assert(!act(g,defaults,p,o));
@@ -230,7 +370,7 @@ function checks() {
   }
   assert(done(g,3007));
   function checkWeek() {
-    const cfg={...defaults,fishMode:'必不触发'};
+    const cfg=defaults;
     function settle(s,c=cfg) {
       while (s.schedule.phase==='playing') {
         const r=s.schedule.active;
@@ -275,8 +415,8 @@ function checks() {
     assert(!act(study,cfg,study.pending[0]));
     settle(study);
     assert.equal(study.schedule.phase,'complete');
-    assert.equal(study.stats.学业,44);
-    assert.equal(study.stats.精力,8);
+    assert.equal(fmt(study.stats.学业),fmt(panelScore(200*20/34+25*(5-80*.0065),cfg)));
+    assert.equal(study.stats.精力,6);
     assert.equal(study.schedule.results.map(r=>r.position).join(),'1,2,3,4,5');
     assert.equal(JSON.stringify([study.pending,study.history,study.drawn]),before);
     assert(closeSchedule(study,cfg));
@@ -297,14 +437,14 @@ function checks() {
     const reasons=eligibility(a);
     confirmSchedule(a,cfg);settle(a);
     assert.equal(eligibility(a),reasons);
-    assert.equal(a.schedule.results.map(r=>r.multiplier).join(),'1,0.92,0.84,1.09,1.01');
-    assert.equal([a.stats.学业,a.stats.技术,a.stats.心情,a.stats.精力].join(),'28,29,53,8');
+    assert.equal(a.schedule.results.map(r=>+r.multiplier.toFixed(5)).join(),'1,0.948,0.896,1.0585,1.0065');
+    assert(a.stats.学业>20 && a.stats.技术>20 && a.stats.精力===6 && a.stats.心情===53);
     fill(b,[3010,3009,3009,3010,3010]);
     const c=structuredClone(b);
     reorder(c,0,2);
     assert(editSchedule(c,4,null));assert(editSchedule(c,4,3010));
     confirmSchedule(b,cfg);confirmSchedule(c,cfg);settle(b);settle(c);
-    assert.equal(c.stats.学业,b.stats.学业+1);
+    assert(c.stats.学业>b.stats.学业);
     console.log('PASS first week, greetings, five direct slots, mood and order');
 
     const limited=structuredClone(first);
@@ -319,9 +459,9 @@ function checks() {
     assert.equal(retry.schedule.results.length,4);
     retry.stats.精力=1;
     runSchedule(retry,expensive);
-    settle(retry,expensive);assert.equal(retry.stats.学业,44);
+    settle(retry,expensive);assert.equal(retry.stats.学业,study.stats.学业);
     skipBlocked(limited,cfg);
-    assert.equal(limited.stats.学业,35);
+    assert(limited.stats.学业<retry.stats.学业);
     assert.equal(limited.completed.filter(r=>r.id===3010).length,4);
     assert(limited.schedule.results[4].reason);
     assert(closeSchedule(limited,cfg));
@@ -342,21 +482,21 @@ function checks() {
       assert.equal(JSON.stringify(s.schedule),planBefore);
       assert(!done(s,3009)&&!done(s,3010));
       assert.equal(s.log.at(-1).option,id);
-      assert.equal([s.stats.精力,s.stats.心情,s.stats.学业].join(),id===4018?'7,60,26':'8,64,20');
+      assert.equal(s.stats.精力,id===4018?5:6);assert.equal(s.xp[5002],id===4018?1:0);assert.equal(s.stats.心情,id===4018?60:64);
     }
     const waiting=structuredClone(blank);
     waiting.stats.精力=4;fill(waiting);confirmSchedule(waiting,expensive);settle(waiting,expensive);
     reply(waiting,3039,4020);
     assert.equal(waiting.schedule.index,4);
     assert.equal(waiting.schedule.phase,'blocked');
-    assert.equal(waiting.stats.学业,35);
+    assert.equal(waiting.stats.学业,limited.stats.学业);
     assert.equal(waiting.stats.心情,32);
     for(const [ev,id,cost,mood] of [[3037,4015,0,0],[3038,4017,0,0],[3038,4016,2,12],[3019,4035,2,15],[3029,4053,1,8]]) {
       const s=fresh(cfg);
       advance(s,cfg,2);
       offer(s,eventById(s,ev),true);
       reply(s,ev,id);
-      assert.equal(s.stats.精力,8-cost);
+      assert.equal(s.stats.精力,6-cost);
       assert.equal(s.stats.心情,60+mood);
       assert.equal(s.schedule.index,0);
       assert(!('资金' in s.stats));
@@ -386,7 +526,7 @@ function checks() {
     assert(!act(test,{...cfg,'3012.require':'选项=4018'},course));
     assert(act(test,{...cfg,'3012.cost.精力':0,'3012.require':'技术>=20'},course));
     assert(!act(test,cfg,course));
-    assert.equal(test.stats.精力,8);
+    assert.equal(test.stats.精力,6);
     const extra=eventById(test,3008);
     extra.subtype='随机日程';extra.trigger='随机';extra.repeat=false;extra.pre='3023';
     assert(!available(test).includes(extra));

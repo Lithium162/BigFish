@@ -1,66 +1,204 @@
 const deltaText=r=>keys.filter(k=>r.before[k]!==r.after[k]).map(k=>{
   const d=r.after[k]-r.before[k];
-  return k+' '+(d>0?'+':'')+d;
+  return k+' '+(d>0?'+':'')+fmt(d)+' 分'+(r.progressAfter && growKeys.includes(k)?'（进度 +'+fmt(r.progressAfter[k]-r.progressBefore[k])+'）':'');
 }).join(' · ') || '无数值变化';
 
 function activityDelta(r) {
   return [deltaText(r),r.tokens?'Token 用量 '+r.tokens:''].filter(Boolean).join(' · ');
 }
+function maid(pose='idle') {
+  return `<img class="maid" src="assets/maid-${pose}.png" alt="" draggable="false">`;
+}
+function maidBanner(title,line,pose='idle') {
+  return `<div class="maid-banner">${maid(pose)}<div><b>${title}</b><small>${line}</small></div></div>`;
+}
 function slotReceipt(r) {
-  const detail=r.reason?'已跳过 · '+r.reason:r.extra? r.extra.name+' · '+helpText(r):'';
-  return `<div class="receipt" data-slot="${r.position}"><b>${r.position}　${esc(eventById(game,r.id).name)}</b>
-    <span>${esc(activityDelta(r))}</span>${detail?'<small>'+esc(detail)+'</small>':''}</div>`;
+  const detail=r.reason?'已跳过 · '+r.reason:r.extra? r.ability.name+' Lv.'+r.ability.level+' · '+helpText(r):'未触发技能';
+  const audit=r.reason?'':r.gainTargets.map(k=>`${k}基础 ${fmt(r.baseActual[k])} ＋ 帮助 ${fmt(r.help[k])} = ${fmt(r.changes[k])}${growKeys.includes(k)?' 进度':' 点'}`).join(' · ');
+  return `<div class="receipt" data-slot="${r.position}"><b>${activityBadge(r.id)}${r.position}　${esc(eventById(game,r.id).name)}</b>
+    <span>${esc(activityDelta(r))}</span>${detail?'<small>'+esc(detail)+'</small>':''}${audit?'<small>'+audit+'</small>':''}</div>`;
 }
 function eventReceipt(l) {
   const reply=book.choices.find(o=>o.id===l.option);
   return `<div class="receipt" data-event="${l.event}">
-    <b>${l.source} · ${esc(eventById(game,l.event).name)}</b><span>${esc(activityDelta(l))}</span>
+    <b>${l.source} · ${l.event==='talk'?'鱼缸谈心':esc(eventById(game,l.event).name)}</b><span>${esc(activityDelta(l))}</span>
     ${reply?'<small>我 · '+esc(reply.text)+'</small>':''}</div>`;
 }
+function contributionBars(rows) {
+  const paid=rows.filter(r=>!r.reason);
+  const bars=['学业','技术','智慧值','心情'].map(k=>{
+    let base=0,plus=0,loss=0,best;
+    for(const r of paid) {
+      base+=Math.max(0,r.baseActual[k]);
+      loss+=Math.min(0,r.baseActual[k]);
+      plus+=r.help[k];
+      if(r.help[k]>0 && (!best || r.help[k]>best.help[k])) best=r;
+    }
+    return {k,base,plus,loss,best};
+  });
+  const max=Math.max(1,...bars.slice(0,3).map(b=>b.base+b.plus));
+  return `<div class="contributions"><h3>日程贡献 · 基础与技能</h3>${bars.map(({k,base,plus,loss,best})=>{
+    const scale=100/(k==='心情'?Math.max(1,base+plus):max);
+    return `<button data-locate="${best?.position??''}" ${best?'':'disabled'}><span>${k}${k==='心情'?'点':'进度'}</span>
+      <i><em style="width:${base*scale}%"></em><em style="width:${plus*scale}%"></em></i>
+      <span>${fmt(base)} <b>+${fmt(plus)}</b>${loss?'　消耗 '+fmt(loss):''}</span></button>`;
+  }).join('')}</div>`;
+}
+function skillHistory(week,results,entry,flows) {
+  const end=game.weeks.find(w=>w.week===week)??game;
+  const levels=end===game?skillLevels(game):end.levels;
+  return `<details class="xp-history"><summary>技能经验与生效格</summary>${Object.keys(skillNames).map(id=>{
+    const sources=flows.filter(f=>f.id===+id).map(f=>{
+      const origin=book.choices.find(o=>o.id===f.source)?.text??book.events.find(e=>e.id===f.source)?.name??f.source;
+      return esc(origin)+' '+(f.count>=0?'+':'')+f.count+' (Lv.'+f.before+' → '+f.after+')';
+    });
+    const used=results.filter(r=>r.extra?.id===+id);
+    const positive=used.filter(r=>Object.values(r.help).some(v=>v>0)).length;
+    return `<p><b>${skillNames[id]} · Lv.${levels[id]}</b>　${entry.xp[id]} → ${end.xp[id]} 经验 · 生效 ${used.length} 格（零贡献 ${used.length-positive} 格）<br>
+      ${sources.join(' · ')||'无新增经验'}<br>${used.length?used.map(r=>'第 '+r.position+' 格 '+helpText(r)).join(' · '):'未触发'}</p>`;
+  }).join('')}</details>`;
+}
+let focusSkill=5002;
+function growthChart() {
+  const rows=game.weeks.filter(w=>w.week<=15);
+  if(!rows.length) return '';
+  const lines=Object.keys(skillNames).map(id=>{
+    let path='M0 100';
+    for(const w of rows) path+=' H'+(w.week-1)*30+' V'+(100-w.levels[id]*20)+' h30';
+    return `<path d="${path}" stroke="${+id===focusSkill?'#2876ee':'#a9c2e1'}" stroke-width="${+id===focusSkill?3:1.4}" fill="none"/>`;
+  });
+  lines.push(lines.splice(focusSkill-5001,1)[0]);
+  return `<div class="growth-chart"><h3>技能成长 · 每周结算等级</h3>
+    ${Object.entries(skillNames).map(([id,name])=>`<button data-curve="${id}" aria-pressed="${+id===focusSkill}">${name}</button>`).join('')}
+    <div class="graph"><div>${[5,4,3,2,1,0].map(n=>`<span>${n}</span>`).join('')}</div>
+    <svg viewBox="0 -3 450 106" preserveAspectRatio="none">${lines.join('')}</svg></div>
+    <div class="tick-row">${Array.from({length:15},(_,i)=>`<button data-jump-week="${i+1}" ${!rows.some(w=>w.week===i+1)?'disabled':''}>${i+1}</button>`).join('')}</div></div>`;
+}
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('[data-locate],[data-curve],[data-jump-week]');
+  if(!btn) return;
+  if(btn.dataset.curve) {
+    focusSkill=+btn.dataset.curve;
+    btn.closest('.growth-chart').outerHTML=growthChart();
+    return;
+  }
+  const target=btn.dataset.jumpWeek?$(`[data-week="${btn.dataset.jumpWeek}"]`):
+    btn.closest('.week-report,[data-week]').querySelector(`[data-slot="${btn.dataset.locate}"]`);
+  if(btn.dataset.jumpWeek) target.querySelector('.xp-history').open=true;
+  target.scrollIntoView({block:'nearest'});
+  target.animate([{backgroundColor:'#cceaff'},{backgroundColor:'transparent'}],{duration:1450});
+});
 function weekHistory() {
   const weeks=new Map(game.weeks.map(w=>[w.week,w.results]));
   if (game.schedule.results.length) weeks.set(game.week,game.schedule.results);
   const events=game.log.filter(l=>!l.position);
-  const numbers=new Set([...weeks.keys(),...events.map(l=>l.week)]);
+  const numbers=new Set([...weeks.keys(),...game.talks.map(t=>t.week),...game.flows.map(f=>f.week),...events.map(l=>l.week)]);
   return [...numbers].sort((a,b)=>b-a).map(week=>{
     const logs=events.filter(l=>l.week===week);
     const results=weeks.get(week) ?? [];
     const joined=logs.some(l=>l.event===3023);
     const group=week===2?(joined?' · 已加入 Bot 交流群':results.length===slotCount?' · 未加入 Bot 交流群':''):'';
+    const flows=game.flows.filter(f=>f.week===week);
+    const entry=game.weeks.find(w=>w.week===week)?.start??game.weekStart;
     return `<section data-week="${week}"><h3>第 ${week} 周${group}</h3>
+      ${game.weeks.filter(w=>w.week===week).map(w=>`<p>心情 ${w.end.心情} → ${w.moodNext} · 周初 ${w.start.stats.精力} 精力</p>`).join('')}
+      ${game.talks.filter(t=>t.week===week).map(t=>`<small>话题 ${t.id} · ${t.replay?'补播':t.stage?'阶段谈心':'日常谈心'}</small>`).join('')}
+      <p>精力支出 ${logs.reduce((n,l)=>n+(l.cost.精力||0),0)} · Token ${tokenUsage(game,week)}</p>
+      ${week<=15?skillHistory(week,results,entry,flows):''}
+      ${results.length?contributionBars(results):''}
       ${results.map(slotReceipt).join('')}${logs.map(eventReceipt).join('')}</section>`;
   }).join('') || '<p>执行日程或处理消息后，可在这里按周查看选择和实际变化。</p>';
+}
+document.addEventListener('pointerdown',e=>{
+  const card=e.target.closest('[data-drag]');
+  if(e.target.closest('button,summary') || !card || !e.isPrimary || e.button!==0) return;
+  const row=card.parentElement;
+  const slots=Array.from(row.children);
+  const from=Number(card.dataset.drag);
+  const box=card.getBoundingClientRect();
+  const scale=box.width/card.offsetWidth;
+  const bounds=row.getBoundingClientRect();
+  const centers=slots.map(slot=>slot.getBoundingClientRect().left+box.width/2);
+  card.setPointerCapture(e.pointerId);
+  let target=from, moving=false;
+  card.onpointermove=ev=>{
+    const dx=ev.clientX-e.clientX, dy=ev.clientY-e.clientY;
+    if(!moving && Math.hypot(dx,dy)<5) return;
+    moving=true;
+    card.classList.add('dragging');
+    card.style.transform=`translate(${dx/scale}px,${dy/scale}px)`;
+    const outside=ev.clientY<bounds.top-24 || ev.clientY>bounds.bottom+24 ||
+      ev.clientX<bounds.left-24 || ev.clientX>bounds.right+24;
+    const nearest=centers.reduce((best,x,i)=>Math.abs(x-ev.clientX)<Math.abs(centers[best]-ev.clientX)?i:best,0);
+    target=outside?-1:Math.min(nearest,game.schedule.ids.length-1);
+    slots.forEach((slot,i)=>slot.classList.toggle('snap-target',i===target && i!==from));
+    row.nextElementSibling.textContent=outside?'松开撤下日程':'松开吸附到第 '+(target+1)+' 格';
+  };
+  card.onlostpointercapture=()=>{
+    card.onpointermove=card.onpointerup=card.onlostpointercapture=null;
+    if(moving && row.isConnected) updateView();
+  };
+  card.onpointerup=()=>{
+    if(!moving || !row.isConnected) return;
+    if(target<0) editSchedule(game,from,null);
+    else reorder(game,from,target);
+  };
+});
+
+const activityIcons={3008:'tech',3009:'gamepad',3010:'book',3015:'tune',3016:'plugin'};
+const statIcons={技术:'tech',学业:'book',智慧值:'bulb',亲密度:'mood',心情:'smile',精力:'bolt'};
+function activityBadge(id) {
+  return `<i class="activity-badge" data-kind="${id}">${icon(activityIcons[id]??'date')}</i>`;
+}
+function sceneThumb(id) {
+  return `<img class="scene-thumb" draggable="false" alt="" src="assets/${stageArt[id][0]}.gif">`;
+}
+function rewards(r) {
+  if(r.error) return esc(r.error);
+  return keys.filter(k=>r.changes[k] || r.gainTargets.includes(k)).map(k=>
+    `<span class="gain" data-gain="${k}" title="${k}" aria-label="${k} ${fmt(r.changes[k])}">${icon(statIcons[k])}<b>${r.changes[k]>=0?'+':''}${fmt(r.changes[k])}</b></span>`).join('');
+}
+function slotInfo(r,i) {
+  const a=r.ability;
+  return `<button class="remove-slot" data-remove="${i}" aria-label="删除第 ${i+1} 格">×</button>
+    <small class="forecast-help">${a.name} ${a.level?'Lv.'+a.level:'未学会'}</small>
+    <div class="slot-gain">${rewards(r)}</div>`;
+}
+function slotBreakdown(r) {
+  return r.gainTargets.map(k=>`<div>${k}${growKeys.includes(k)?'进度':'点数'} · 基础 ${fmt(r.rawGain[k]||0)} · 心情修正 ${fmt((r.rawGain[k]||0)*(['技术','学业'].includes(k)?r.mood-1:0))} · 技能 +${fmt(r.help[k])} · 实得 ${fmt(r.changes[k])}</div>`).join('');
 }
 function planner() {
   const w=game.schedule, editing=w.phase==='planning';
   const pool=available(game);
   const canStart=w.ids.length===slotCount && canPlan(game,w.ids);
+  const preview=editing?previewPlan(game,config,w.ids):[];
   const cards=pool.map(e=>{
-    const bill=quoteSchedule(game,config,e.id);
+    const bill=previewPlan(game,config,[...w.ids,e.id]).at(-1);
     return `<button class="candidate" data-add="${e.id}" ${canPlan(game,[...w.ids,e.id])?'':'disabled'}>
-      <b>${esc(e.schedule.name)}</b><small>${esc(bill.summary || '无数值变化')}</small><span>＋</span></button>`;
+      ${activityBadge(e.id)}<b>${esc(e.schedule.name)}</b><small>${rewards(bill)}</small><span>＋</span></button>`;
   }).join('');
   const slots=Array.from({length:slotCount},(_,i)=>{
     const id=w.ids[i], result=w.results[i], active=!editing && w.index===i;
     const name=id?esc(eventById(game,id).schedule.name):'待安排';
-    const options=pool.map(e=>`<option value="${e.id}" ${e.id===id?'selected':''} ${!e.repeat&&e.id!==id&&w.ids.includes(e.id)?'disabled':''}>${esc(e.schedule.name)}</option>`).join('');
-    return `<div class="week-slot ${active?'now':result?'settled':''}">
-      <b>${i+1}</b>${editing && id ? `<select data-replace="${i}" aria-label="替换第 ${i+1} 格">${!pool.some(e=>e.id===id)?'<option disabled selected>已不可用</option>':''}${options}</select>
-      <div class="slot-tools"><button data-up="${i}" title="提前" ${!i?'disabled':''}>←</button>
-      <button data-down="${i}" title="延后" ${i===w.ids.length-1?'disabled':''}>→</button>
-      <button data-remove="${i}" title="移除">×</button></div>` :
+    const movable=editing && id;
+    const learned=movable && preview[i].extra;
+    return `<div class="week-slot ${learned?'learned':''} ${id?'':'empty-slot'} ${active?'now':result?'settled':''}" ${movable?'data-drag="'+i+'"':''}>
+      <b>${i+1}</b>${movable ? `${sceneThumb(id)}<strong>${name}</strong>
+      ${slotInfo(preview[i],i)}` :
       `<span>${name}</span><small>${active?(w.phase==='blocked'?'受阻':'进行中'):result?(result.reason?'已跳过':'已完成'):''}</small>`}</div>`;
   }).join('');
-  const status=editing ? `<button class="primary" data-confirm-plan ${canStart?'':'disabled'}>确认执行　${w.ids.length} / ${slotCount}</button>` :
+  const status=editing ? `<button class="primary" data-confirm-plan ${canStart?'':'disabled'}>${icon("next")}确认执行　${w.ids.length} / ${slotCount}</button>` :
     `<p class="deficit">${esc(w.error)}</p><button data-retry>重试</button> <button data-skip>跳过此格</button>`;
   return `<div class="week-grid">
     <section class="choices"><h2>${editing?'可选日程':'本周进度'}</h2>
-      ${editing?`<p class="hint">通过进行其它事件以解锁更多日程。</p>${cards || '<p class="no-plans">暂无日程</p>'}`:
+      ${editing?`<p class="hint">通过进行其它事件以解锁更多日程。</p>${cards || `<div class="maid-empty">${maid()}<p class="no-plans">暂无日程</p><button data-app="0">去 Qtalk 打招呼 ${icon('next')}</button></div>`}`:
       w.results.map(slotReceipt).join('')||'<p>本周还没有完成的日程。</p>'}
     </section>
-    <section class="execution"><h2>当前第 ${game.week} 周</h2>
+    <section class="execution"><h2>${icon("date")}第 ${game.week} 周</h2>
       <div class="plan-slots">${slots}</div>
-      <p class="hint">心情 ${game.stats.心情} · 当前学业、技术收益 ${Math.round(moodMultiplier(game,config)*100)}%</p>
+      ${editing?'<p class="drag-tip">拖动换位 · 拖出撤下</p>':''}
+      <p class="hint">${icon("smile")} ${game.stats.心情}　${icon("book")} ${icon("tech")} 收益 ${Math.round(moodMultiplier(game,config)*100)}%</p>
+      ${editing && preview.length?`<details class="breakdown"><summary>查看收益计算</summary>${preview.map((r,i)=>`<p>${i+1} · ${r.ability.name} Lv.${r.ability.level}</p>${slotBreakdown(r)}`).join('')}</details>`:''}
       <div class="plan-action">${status}</div>
     </section>
   </div>`;
@@ -72,8 +210,9 @@ function calendarPage() {
       <b>第 ${n} 周</b>${label?`<small>${label}</small>`:''}</div>`;
   }).join('');
   return `<div class="diary">
-    <section class="semester"><h2>学期日历</h2><div class="calendar">${weeks}</div><button data-restart>重新开局</button></section>
-    <section class="history"><h2>活动记录</h2><div class="receipts">${weekHistory()}</div></section>
+    <section class="semester"><h2>${icon("date")}学期日历</h2><div class="calendar">${weeks}</div><button data-restart>重新开局</button>
+      ${maidBanner('第 '+game.week+' 周',game.week<15?'养成还剩 '+(16-game.week)+' 周':term.labels[game.week]??'学期尾声','rice')}</section>
+    <section class="history"><h2>${icon("book")}活动记录</h2><div class="receipts">${growthChart()}${weekHistory()}</div></section>
   </div>`;
 }
 function continuePlan() {
@@ -82,16 +221,18 @@ function continuePlan() {
 function calendarClick(d) {
   const w=game.schedule;
   if ('finishWeek' in d && w.phase==='complete') {
-    opening=closeSchedule(game,config);
+    if(game.conversation) return openApp(2);
+    const settled=closeSchedule(game,config);
+    if(game.conversation) return openApp(2);
+    opening=settled;
     openApp(3);
     notice('进入第 '+game.week+' 周 · 上周已结算');
     return;
   }
-  if ('add' in d) editSchedule(game,w.ids.length,+d.add);
-  else if ('remove' in d) editSchedule(game,+d.remove,null);
-  else if ('up' in d) reorder(game,+d.up,+d.up-1);
-  else if ('down' in d) reorder(game,+d.down,+d.down+1);
+  if ('remove' in d) editSchedule(game,+d.remove,null);
+  else if ('add' in d) editSchedule(game,w.ids.length,+d.add);
   else if ('confirmPlan' in d) {
+    if(game.conversation) {notice('请先读完本次谈心');return openApp(2);}
     const left=game.pending.filter(p=>!doneThisWeek(p.id));
     const plot=left.filter(p=>[3006,3030,3031].includes(p.id));
     const messages=left.filter(p=>!plot.includes(p)&&p.chat);
@@ -121,7 +262,7 @@ function showingSlot() {
   return ['playing','receipt'].includes(game.schedule.phase);
 }
 function helpText(r) {
-  const parts=attributes.filter(k=>r.help[k]>0).map(k=>k+' +'+r.help[k]);
+  const parts=attributes.filter(k=>r.help[k]>0).map(k=>changeLabel(k,r.help[k]));
   return '肥鱼帮助 '+(parts.join('、') || '+0');
 }
 const stageArt={
@@ -143,11 +284,14 @@ const slideBubble=`<svg class="slide-bubble" viewBox="0 0 160 115" aria-hidden="
   </g></svg>`;
 function performancePage() {
   const w=game.schedule, complete=w.phase==='complete';
+  const assisted=w.results.filter(r=>r.extra).length;
   const order=w.ids.map((id,i)=>`<li class="${i<w.results.length?'finished':i===w.index?'current':''}">
-    <b>${i<w.results.length?'✓':i+1}</b>${esc(eventById(game,id).schedule.name)}</li>`).join('');
+    ${activityBadge(id)}<b>${i<w.results.length?'✓':i+1}</b>${esc(eventById(game,id).schedule.name)}</li>`).join('');
   return `<div class="performance ${w.phase}">
     <div class="run-order"><strong>第 ${game.week} 周　${Math.min(w.index+1,slotCount)} / ${slotCount}</strong><ol>${order}</ol></div>
-    ${complete?`<section class="week-report"><h2>本周日程明细</h2>${w.results.map(slotReceipt).join('')}</section>`:slotScene(w.active,w.phase==='receipt')}
+    ${complete?`<section class="week-report">${maidBanner('本周日程明细',assisted?'这周帮上忙啦！技能生效 '+assisted+' 格':'这周辛苦啦，开饭吧！',assisted?'coin':'rice')}${contributionBars(w.results)}
+      ${skillHistory(game.week,w.results,game.weekStart,game.flows.filter(f=>f.week===game.week))}
+      ${w.results.map(slotReceipt).join('')}</section>`:slotScene(w.active,w.phase==='receipt')}
     <div class="run-actions">
       <button data-skip-show ${w.phase==='playing'?'':'disabled'}>跳过 ${icon('next')}</button>
       <button class="primary" data-finish-week ${complete?'':'disabled'}>完成本周结算</button>
@@ -157,16 +301,17 @@ function performancePage() {
 function slotScene(r,paid) {
   const [asset,caption]=stageArt[r.id];
   const name=esc(eventById(game,r.id).schedule.name);
-  const changes=keys.filter(k=>r.changes[k] || r.gainTargets.includes(k) || r.extra && k==='亲密度').map(k=>{
-    const n=r.after[k]-r.before[k];
-    return `<span class="${n<0?'spent':'earned'}">${k} <b>${n>=0?'+':''}${n}</b>${r.extra && r.gainTargets.includes(k)?`<small>其中肥鱼帮助 +${r.help[k]}</small>`:''}</span>`;
+  const changes=keys.filter(k=>r.changes[k] || r.gainTargets.includes(k) ).map(k=>{
+    const n=r.changes[k];
+    return `<span data-gain="${k}" class="${n<0?'spent':'earned'}">${k}${growKeys.includes(k)?'进度':''} <b>${n>=0?'+':''}${fmt(n)}</b>${r.extra && r.gainTargets.includes(k)?`<small>其中肥鱼帮助 +${fmt(r.help[k])}</small>`:''}</span>`;
   }).join('');
   return `<section class="run-scene ${paid?'paid':''}">
     <div class="illustration"><img src="assets/${asset}.gif" alt="${name}"><h2>${name}</h2></div>
     <div class="run-story">
-      ${!paid && r.extra?.expression==='bubble_slide'?slideBubble:''}
-      <div class="narration"><p>${esc(r.extra?.scene ?? caption)}</p>
-      ${r.extra?`<div class="fish-line"><b>肥鱼</b>${esc(r.extra.line)}</div>`:''}</div>
+      <div class="maid-story">${maid(r.id===3009?'rice':paid && r.extra?'coin':'idle')}</div>
+      ${!paid && !r.repeatSkill && r.extra?.expression==='bubble_slide'?slideBubble:''}
+      <div class="narration"><p>${r.repeatSkill?r.ability.name+' Lv.'+r.ability.level+' · '+helpText(r):esc(r.extra?.scene ?? caption)}</p>
+      ${!r.repeatSkill && r.extra?.line?`<div class="fish-line"><b>肥鱼</b>${esc(r.extra.line)}</div>`:''}</div>
     </div>
     <div class="payout" aria-live="polite"><strong>${paid?'本格收益':'进行中'}</strong>
       <div>${paid?changes || '无数值变化':'<div class="run-meter"></div>'}</div>
@@ -184,7 +329,7 @@ function playPerformance(skipped=false) {
     return;
   }
   const intro=config.instant?0:900;
-  const duration=config.instant?50:r.extra?Math.max(2800,r.extra.line.length*160):1400;
+  const duration=config.instant?50:r.repeatSkill?850:r.extra?Math.max(2800,r.extra.line.length*160):1400;
   $('.performance').style.setProperty('--run-time',(intro+duration)+'ms');
   playTimer=setTimeout(()=>{
     $('.performance').classList.add('speaking');
