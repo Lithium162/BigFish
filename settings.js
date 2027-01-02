@@ -87,7 +87,7 @@ for (const a of [...book.events.filter(e=>!e.chat || e.schedule),...book.choices
   for (const k of keys) actionField('gain.'+k,k+'变化',gain[k] ?? 0,baseAction.gain[k],unit(k),-1000000);
 }
 field(displayGroup,'speed','播放倍率',1,'倍','下一条',{step:'any',min:0.05});
-field(displayGroup,'bgmVolume','背景音乐默认音量',30,'%','立即',{max:100});
+field(displayGroup,'bgmVolume','背景音乐默认音量',10,'%','立即',{max:100});
 field(displayGroup,'instant','禁用 Qtalk 输入延迟',false,'开关','立即');
 field(displayGroup,'stay','提示气泡停留',3000,'毫秒','下次交互');
 field(displayGroup,'motion','过渡时长',180,'毫秒','下次交互');

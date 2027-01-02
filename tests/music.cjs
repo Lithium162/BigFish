@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   await click('#chapter [data-skip]');
   await click('#chapter [data-turn]');
   await p.waitForFunction(()=>music.currentTime>0);
-  assert.equal(await p.evaluate(()=>music.volume),0.3);
+  assert.equal(await p.evaluate(()=>music.volume),0.1);
   assert(await p.evaluate(()=>document.querySelector('.apps').getBoundingClientRect().bottom<document.querySelector('footer').getBoundingClientRect().top));
   await click('.apps [data-app="4"]');
   await click('.radio .repeat');
