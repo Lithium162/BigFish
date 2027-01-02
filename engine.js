@@ -44,6 +44,8 @@ function unmet(s,str) {
   }).join('、');
 }
 function excluded(s,e) {
+  if(e.id===3007 || e.id===3022 || (s.week===16 && ![3999,3036,3028].includes(e.id))) return '学期尾声';
+  if(e.id===3999) return '';
   if (e.id===3021 && (!done(s,3023)||!done(s,3020))) return '需入群并认识莱昂纳多';
   if (s.week<e.lo) return '第 '+e.lo+' 周开放';
   if (s.week>e.hi) return '已过期';
@@ -83,12 +85,13 @@ function draw(s,pool,count) {
 }
 function startWeek(s) {
   s.firstGift=false;
+  if(s.week===16 && !eventById(s,3999)) s.events.push({id:3999,name:'做做自己想做的事情',schedule:{name:'自由时光'},repeat:true,lo:16,hi:16,pre:'',trigger:'主动'});
   // 漏掉的返校问候只在玩家选择补聊时恢复原节点。
   s.weekStart={stats:{...s.stats},progress:{...s.progress},xp:{...s.xp},levels:skillLevels(s)};
   s.greetings ??= {};
   for (const p of s.pending ?? []) if (greetingIds.includes(p.id)) s.greetings[p.id]=p;
   s.pending = [];
-  s.schedule = {phase:isTraining(s)?'planning':'off',ids:[],index:0,results:[]};
+  s.schedule = {phase:s.week<=16?'planning':'off',ids:[],index:0,results:[]};
   s.offered = [];
   s.contact = null;
   const pool = s.events.filter(e=>!e.schedule && e.trigger==='随机');
@@ -108,13 +111,14 @@ function startWeek(s) {
     const pool=activities(s).filter(e=>!excluded(s,e)).map(e=>book.extras[e.id][0].id);
     if(pool.length) give(s,pool[Math.floor(fishRandom(s)*pool.length)],1,'周初',true);
   }
+  if(s.week===16) s.pending=s.pending.filter(p=>[3036,3028].includes(p.id));
   s.report = {reasons,quota,repeat,once,carry:s.carry,remaining:quota-once.length};
   s.carry = s.week+1 in slots ? s.carry+(slots[s.week]??0)-once.length : 0;
 }
 function advance(s,cfg,week=s.week+1) {
   const mood=s.stats.心情,endStats={...s.stats};
-  s.stats.精力 = recovery(s,cfg);
-  s.stats.心情=Math.round(60+(mood-60)*.75);
+  if(week!==16) s.stats.精力 = recovery(s,cfg);
+  if(week!==16) s.stats.心情=Math.round(60+(mood-60)*.75);
   if(s.week>=16 && week===s.week+1) {
     s.weeks.push({week:s.week,start:s.weekStart,end:endStats,results:[],xp:{...s.xp},levels:skillLevels(s),progress:{...s.progress},
       moodNext:s.stats.心情,flows:[],actions:s.log.filter(l=>l.week===s.week),talks:[],energy:0});
@@ -228,7 +232,7 @@ function act(s,cfg,p,option=null) {
 const slotCount=5;
 const greetingIds=[3002,3003,3004];
 const isTraining=s=>s.week>=1 && s.week<=15;
-const activities=s=>s.events.filter(e=>e.schedule && e.subtype!=='随机附加事件');
+const activities=s=>s.week===16?[eventById(s,3999)]:s.events.filter(e=>e.schedule && e.subtype!=='随机附加事件');
 const available=s=>activities(s).filter(e=>!excluded(s,e));
 const choicesFor=p=>book.choices.filter(o=>o.node===p.node);
 
@@ -324,7 +328,16 @@ function give(s,id,count,source,weekly=false) {
     credit(1,'高效检索');
   }
 }
+const leisure=[
+  '没定闹钟。一觉醒来，已经快中午了。',
+  '随手刷了几个视频，再抬头，午饭都凉了。',
+  '打开那款收藏了半学期的游戏，终于过了新手教程。',
+  '收拾了一下桌面。六份「最终版」，一份都没舍得删。',
+  '窗外暗了下来。今天过得真快。'
+];
 function quoteSchedule(s,cfg,id) {
+  if(id===3999) return {id,before:{...s.stats},after:{...s.stats},progressBefore:{...s.progress},progressAfter:{...s.progress},
+    changes:{},help:{},baseActual:{},gainTargets:[],cost:{},tokens:0,extra:null,summary:'自由时光'};
   const bill=quoteAction(s,cfg,id);
   const mood=moodMultiplier(s,cfg),tier=rank(s);
   const item=book.helps[book.extras[id][0].id], ability=skill(s,item.id,cfg), extra=ability.level?item:null;
@@ -375,6 +388,8 @@ function runSchedule(s,cfg,expected=s.schedule.active) {
     w.active=null;
     w.index++;
     if (w.index===slotCount) {
+      if([8,15].includes(s.week)) s.examState=examSnapshot(s);
+      if(s.week===15) s.final={stats:{...s.stats},progress:{...s.progress},ss:qualify(s)};
       w.phase='complete';
       return;
     }
@@ -383,7 +398,7 @@ function runSchedule(s,cfg,expected=s.schedule.active) {
   if (w.phase!=='next' && w.phase!=='blocked') return;
   const id=w.ids[w.index];
   const base=quoteSchedule(s,cfg,id);
-  w.error=excluded(s,eventById(s,id))||base.error;
+  w.error=id===3999?null:excluded(s,eventById(s,id))||base.error;
   if (w.error) {
     w.phase='blocked';
     return;
@@ -419,18 +434,25 @@ function skipBlocked(s,cfg) {
 function closeSchedule(s,cfg) {
   if (s.schedule.phase!=='complete') return;
   if(s.conversation) return;
-  if(s.week===15 && !s.final) {
-    s.final={stats:{...s.stats},progress:{...s.progress},ss:qualify(s)};
+  if(s.week===15 && !s.replayChecked) {
+    s.replayChecked=true;
+    s.final??={stats:{...s.stats},progress:{...s.progress},ss:qualify(s)};
     if(s.stats.亲密度>=1200 && !s.seen.includes(1200)) {
       beginTalk(s,true);
       return;
     }
+  }
+  if([8,15,16].includes(s.week) && !s.storyDone?.[s.week]){
+    s.examState??=examSnapshot(s);
+    s.story=s.week===8?'midIntro':s.week===15?'finalIntro':'news';
+    return;
   }
   const end={...s.stats};
   s.weeks.push({week:s.week,results:s.schedule.results,start:s.weekStart,end,progress:{...s.progress},xp:{...s.xp},levels:skillLevels(s),
     energy:s.log.filter(l=>l.week===s.week).reduce((a,l)=>a+(l.cost.精力||0),0),
     moodNext:Math.round(60+(end.心情-60)*.75),flows:s.flows.filter(f=>f.week===s.week),
     actions:s.log.filter(l=>l.week===s.week),talks:s.talks.filter(t=>t.week===s.week)});
+  if(s.week===16) {s.schedule.phase='off';s.story='thanks';return;}
   return advance(s,cfg);
 }
 
@@ -475,4 +497,27 @@ function semester(s) {
   return {养成:s.final??{ss:qualify(s)},咨询机会:s.consultWeek??null,保底:!!s.guaranteed,谈心次数:s.talks.filter(t=>!t.replay).length,
     已看:s.seen,补播:s.talks.some(t=>t.replay),剧情:Object.fromEntries([3023,3020,3021,3036,3022].map(id=>[id,done(s,id)])),
     选择:s.log.filter(r=>r.option).map(r=>r.option),Token:tokenUsage(s)};
+}
+
+const examNames=['期中笔试','期末笔试','项目答辩'];
+const grades=['不合格','合规','良好','优秀'];
+function examSnapshot(s){
+  return {学业:s.progress.学业,技术:s.progress.技术,心情:s.stats.心情};
+}
+function examEffects(mood){
+  return {bonus:[30,[-20,10,30,50,80][Math.min(4,Math.floor(mood/20))],0],probability:.15+.004*mood};
+}
+function assess(index,state,choice,random=Math.random){
+  const progress=state[index===2?'技术':'学业'], mood=state.心情;
+  const cutoffs=index?[600,850,1150]:[300,450,650];
+  const {bonus:bonuses,probability}=examEffects(mood);
+  const roll=choice===2?random():null;
+  const bonus=bonuses[choice];
+  const step=choice===2?(roll<probability?1:-1):0;
+  const grade=grades[Math.max(0,Math.min(3,cutoffs.filter(t=>progress+bonus>=t).length+step))];
+  return {progress,mood,choice,bonus,roll,probability,step,grade,revealed:index===0};
+}
+function endingFor(ss){
+  if(!ss.亲密度) return ss.技术?3052:3051;
+  return ss.技术?(ss.学业?3055:3054):3053;
 }

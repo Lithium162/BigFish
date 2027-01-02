@@ -85,7 +85,7 @@ if (debugMode) {
       <details><summary>行动日志（${game.log.length}）</summary>${[...game.log].reverse().map(line).join('')}</details>
       <details><summary>完成记录</summary>${game.completed.map(c=>'第 '+c.week+' 周 · '+c.id+(c.mock?' 模拟':'')).join('<br>')}</details>`;
   }
-  const presets=new Map(JSON.parse(localStorage.getItem('qtalk.v6.presets') ?? '[]'));
+  const presets=new Map(JSON.parse(localStorage.getItem('qtalk.v7.presets') ?? '[]'));
   function presetList() {
     $('#presets').replaceChildren(...Array.from(presets.keys(),n=>new Option(n,n)));
   }
@@ -115,8 +115,10 @@ if (debugMode) {
     const err=valid(values);
     if (err) {feedback(err); renderFields(); return;}
     overrides=values;
+    const previousVolume=config.bgmVolume;
     config={...defaults,...values};
-    localStorage.setItem('qtalk.v6.config',JSON.stringify(values));
+    if(config.bgmVolume!==previousVolume) music.volume=config.bgmVolume/100;
+    localStorage.setItem('qtalk.v7.config',JSON.stringify(values));
     game.stats.精力=Math.min(game.stats.精力,config.cap);
     feedback('参数已保存，按各项标注时间生效。');
     renderFields();
@@ -126,7 +128,7 @@ if (debugMode) {
     const n=$('#presetName').value.trim();
     if (!n) return feedback('请填写方案名称');
     presets.set(n,overrides);
-    localStorage.setItem('qtalk.v6.presets',JSON.stringify([...presets]));
+    localStorage.setItem('qtalk.v7.presets',JSON.stringify([...presets]));
     presetList();
     $('#presets').value=n;
     feedback('已保存 '+n);

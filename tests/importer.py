@@ -68,10 +68,10 @@ assert study["gain"] == {"学业": 0}
 print("PASS zero values and previous file preserved")
 events = data["events"]
 assert len(data["topics"])==10 and len(data["helps"])==5
-assert (len(events), sum(bool(e["schedule"]) for e in events), sum(map(len,data["nodes"].values())), len(data["choices"])) == (43,5,266,69)
-assert [sum(e["subtype"] == k for e in events) for k in ("私聊","群聊")] == [18,13]
+assert (len(events), sum(bool(e["schedule"]) for e in events), sum(map(len,data["nodes"].values())), len(data["choices"])) == (41,5,250,67)
+assert [sum(e["subtype"] == k for e in events) for k in ("私聊","群聊")] == [16,13]
 assert [e["pre"] for e in events if e["schedule"]] == ["3003","3004","3002","3040","3041"]
-assert events[21]["pre"] == "3021和3036"
+assert not {3007,3022} & {e["id"] for e in events}
 assert [e["name"] for e in events if e["schedule"]] == ["研究技术","打游戏","去学习","参数调优","插件开发"]
 assert {k:[e["id"] for e in v] for k,v in data["extras"].items()} == {
     3008:[5001],3010:[5002],3009:[5003],3015:[5004],3016:[5005]}
@@ -94,9 +94,9 @@ assert [by_id[i]["pre"] for i in (3017,3018,3019)] == ["3003","3002","3004"]
 stay=next(o for o in data["choices"] if o["id"]==4020)
 assert stay["cost"]=={"精力":0} and stay["gain"]=={"心情":4}
 assert result[0]["subtype"] == "私聊"
-assert result[7]["pre"] == "3002"
-assert result[7]["schedule"]["gain"] == {"心情":-8,"学业":0,"技术":-3,"亲密度":0,"智慧值":3}
-assert result[8]["schedule"]["gain"]["心情"] == 0
+assert result[6]["pre"] == "3002"
+assert result[6]["schedule"]["gain"] == {"心情":-8,"学业":0,"技术":-3,"亲密度":0,"智慧值":3}
+assert result[7]["schedule"]["gain"]["心情"] == 0
 assert by_id[3010]["schedule"]["gain"]["学业"] == 25
 print("PASS external and local data, signed gains, bound extras and previous story")
 

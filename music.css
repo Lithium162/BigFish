@@ -1,0 +1,30 @@
+.apps .shortcut {padding-block:.42rem}
+.radio {height:100%;margin-right:17.2rem;display:grid;grid-template-columns:44% 1fr;align-items:center;gap:2rem;padding:1.6rem 2.6rem;background:radial-gradient(ellipse at 18% 20%,#e1dcff,transparent 60%),linear-gradient(135deg,#fafcff,#dfedff);color:#293660;accent-color:#7958dd}
+.radio-deck,.radio-list {background:#ffffffda;border:2px solid white;box-shadow:0 .8rem 2rem #4659a21a;border-radius:1.8rem;padding:1.5rem}
+.radio-deck {display:grid;justify-items:center;text-align:center;gap:.55rem}
+.record {width:13rem;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(transparent 0 .24rem,#ffffff15 .25rem .3rem),conic-gradient(#232346,#585381,#252445,#171938,#635993,#232346);box-shadow:0 .4rem 1rem #201f5045;animation:vinyl 16s linear infinite paused;margin-bottom:.45rem}
+.playing .record {animation-play-state:running}
+.record img {width:52%;height:52%;object-fit:contain;background:#ffdc95;border-radius:50%;border:.24rem solid #fff}
+@keyframes vinyl {to {transform:rotate(360deg)}}
+.radio strong {font-size:1.4rem}
+.radio small {display:block;color:#6a7396;font-size:.91rem}
+.radio-time,.radio-buttons,.radio label,.radio-list h2,.radio-list button {display:flex;align-items:center;gap:.7rem;width:100%}
+.radio-time,.radio label {font-size:.88rem;color:#706a96;font-variant-numeric:tabular-nums}
+.radio progress,.radio input {flex:1;min-width:0;height:.55rem}
+.radio input {cursor:pointer}
+.radio output {width:2.8rem}
+.radio-buttons {justify-content:center;margin:.35rem 0}
+.radio-buttons button {display:grid;justify-items:center;gap:.25rem;color:#6446c2;width:5rem;font-size:.84rem}
+.radio-buttons svg {font-size:1.25rem}
+.radio-buttons .toggle {place-items:center;width:3.8rem;height:3.8rem;background:linear-gradient(#a489ff,#6f4fd8);color:white;border-radius:50%;box-shadow:0 .35rem .8rem #7958dd45}
+.radio-list h2 {margin:0 0 1rem;padding:0 .8rem}
+.radio-list h2 small {margin-left:auto}
+.radio-list button {padding:1rem;text-align:left;border-radius:1rem;font-weight:bold;font-size:1.14rem;gap:1.1rem}
+.radio-list small {margin-top:.25rem;font-weight:normal}
+.radio-list b {font-size:.95rem;color:#8078a4}
+.radio-list button svg {margin-left:auto;visibility:hidden}
+.radio-list button:hover {background:#f4f3ff}
+.radio-list [aria-current=true] {background:#ece7ff;color:#6541c6}
+.radio-list [aria-current=true] svg {visibility:visible}
+.radio-buttons button:hover {filter:brightness(1.14)}
+@media (prefers-reduced-motion:reduce) {.record {animation:none}}

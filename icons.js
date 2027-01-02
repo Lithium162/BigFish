@@ -1,5 +1,10 @@
 // 桌面及任务栏的矢量图标，使用本地路径，断网也能显示。
 const glyphs = {
+  music:'<path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/>',
+  pause:'<path stroke-width="4" d="M8 5v14m8-14v14"/>',
+  startMusic:'<path fill="currentColor" d="M6 4v16l14-8Z"/>',
+  nextSong:'<path fill="currentColor" d="M5 5v14l11-7Z"/><path d="M19 5v14"/>',
+  repeat:'<path d="M3 11V9q0-4 4-4h13l-3-3m3 3-3 3M21 13v2q0 4-4 4H4l3 3m-3-3 3-3"/>' ,
   gamepad: '<path d="M8 6h8q4 0 5 6l1 6q-1 4-6-2H8q-5 6-6 2l1-6q1-6 5-6ZM6 11h4M8 9v4m7-2h.1m2.5 2h.1"/>',
   tune: '<path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',
   plugin: '<path d="M4 4h6a3 3 0 1 1 6 0h4v6a3 3 0 1 1 0 6v4H4v-6a3 3 0 1 0 0-6Z"/>',
@@ -45,7 +50,10 @@ const appIcons = [
    <rect x="6" y="8" width="52" height="47" rx="10" fill="#fff"/>
    <path d="M6 23v-5q0-10 10-10h32q10 0 10 10v5Z" fill="#ff6c6c"/>
    <path d="M19 6v8M45 6v8" stroke="#fff" stroke-width="4"/>
-   <text x="32" y="48" fill="#254361" text-anchor="middle" font-size="25" font-weight="bold">15</text>`
+   <text x="32" y="48" fill="#254361" text-anchor="middle" font-size="25" font-weight="bold">15</text>`,
+  `<rect x="5" y="5" width="54" height="54" rx="15" fill="#7854d1"/><rect x="5" y="4" width="54" height="51" rx="15" fill="#aa8bff"/>
+  <circle cx="32" cy="30" r="21" fill="#39366d"/><circle cx="32" cy="30" r="16" stroke="#655999" stroke-width="2"/>
+  <path fill="white" d="M27 20l16-3v17a6 5 0 1 1-4-5v-6l-9 2v12a6 5 0 1 1-4-5Z"/>`
 ];
 
 function appArt(index) { return svg(appIcons[index],64,0); }

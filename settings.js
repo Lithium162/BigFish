@@ -1,5 +1,5 @@
 // 单一参数表。空格取试玩值，表格提供的 0 与调优方案里的 0 均有效。
-const term = {weeks:17, labels:{8:'期中',15:'期末',17:'结算'}};
+const term = {weeks:16, labels:{8:'期中',15:'期末',16:'结算'}};
 const resources = ['精力'];
 const attributes = ['心情','学业','技术','亲密度','智慧值'];
 const keys = [...resources,...attributes];
@@ -87,6 +87,7 @@ for (const a of [...book.events.filter(e=>!e.chat || e.schedule),...book.choices
   for (const k of keys) actionField('gain.'+k,k+'变化',gain[k] ?? 0,baseAction.gain[k],unit(k),-1000000);
 }
 field(displayGroup,'speed','播放倍率',1,'倍','下一条',{step:'any',min:0.05});
+field(displayGroup,'bgmVolume','背景音乐默认音量',30,'%','立即',{max:100});
 field(displayGroup,'instant','禁用 Qtalk 输入延迟',false,'开关','立即');
 field(displayGroup,'stay','提示气泡停留',3000,'毫秒','下次交互');
 field(displayGroup,'motion','过渡时长',180,'毫秒','下次交互');

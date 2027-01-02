@@ -66,7 +66,7 @@ svg,i[data-icon] { width:1.3em; height:1.3em; display:block; flex:none }
 .stat:nth-child(3) { --tone:#e75778 }
 .stat:nth-child(4) { --tone:#8761d9 }
 .stat:nth-child(5) { --tone:#cd8115 }
-.stat .track { grid-column:1/-1; grid-row:2; width:100%; height:.36rem; background:#334c7b1c }
+.stat .track { flex:1; width:100%; height:.36rem; background:#334c7b1c }
 .track { background:var(--line); height:.39rem; width:5.7rem; border-radius:var(--radius); overflow:hidden }
 .track i { display:block; height:100%; background:var(--tone); border-radius:inherit }
 
@@ -109,7 +109,7 @@ footer b { font-weight:600; font-size:1.08em }
 .start-button:hover,#launchers .shortcut:hover,.chat nav button:hover { background-color:var(--faint) }
 #launchers {
   position:absolute; bottom:calc(100% + 1rem); left:0; width:23rem; padding:.95rem;
-  display:grid; grid-template-columns:repeat(4,1fr)
+  display:grid; grid-template-columns:repeat(5,1fr)
 }
 #launchers .shortcut { width:auto; font-size:.72rem; font-weight:400; gap:.28rem }
 #launchers .art { width:2.35rem; height:2.35rem }

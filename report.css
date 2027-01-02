@@ -1,0 +1,75 @@
+#chapter.semester-report {
+  width:78.4rem;height:44.1rem;max-height:44.1rem;padding:0;border:none;border-radius:.43rem;
+  background:#edf5ff;color:#1c3b60;overflow:hidden;
+}
+#chapter.semester-report[open] {display:grid;grid-template-rows:4.8rem 4.4rem minmax(0,1fr)}
+.semester-report .report-bar,.semester-report nav,.week-picks,.metric-picks {display:flex;align-items:center;gap:.55rem}
+.report-bar {background:#203f6d;color:white;padding:0 2rem}
+.report-bar b {font-size:1.76rem}
+.report-bar span {margin-right:auto;padding-left:1rem;font-size:1.23rem;color:#b2e7ff}
+#chapter.semester-report button {margin:0;padding:.44rem .86rem;border-radius:.65rem;background:#e1edff;color:#23436c}
+#chapter.semester-report .report-bar button {background:#365c8d;color:white}
+.semester-report nav {justify-content:center;background:white;border-bottom:1px solid #d2e1f6}
+#chapter.semester-report nav button {background:none;font-size:1.18rem;font-weight:bold;padding:.55rem 1.55rem}
+#chapter.semester-report button:is([aria-pressed="true"],:enabled:hover) {color:white;background:#226adc}
+.report-body {padding:1.35rem 2rem;overflow:auto;scrollbar-width:thin}
+.report-body>section,.report-pair>section,.report-metrics>div,.report-body>.receipts {
+  border:.1rem solid #c5dbf6;background:white;border-radius:1.15rem;padding:1.45rem;animation:paper-in .35s backwards;
+}
+.report-body h3 {font-size:1.38rem;margin:0 0 1rem}
+.report-body small {font-size:1rem;color:#517096}
+.report-pair,.report-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem}
+.report-metrics {grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:1.15rem}
+.report-metrics>div {padding:1rem 1.4rem;color:#476484;font-size:1.1rem}
+.report-metrics b {display:block;font-size:2rem;color:#1561c0;margin-top:.2rem}
+.report-allocation {display:flex;align-items:center;gap:1.3rem;min-height:14.6rem;margin-bottom:.8rem}
+.report-donut {position:relative;display:grid;place-items:center;flex:none;width:14rem}
+.report-donut svg {width:100%;height:auto;rotate:-90deg;animation:ring-in .7s both}
+.report-donut>b {position:absolute;font-size:1.8rem}
+@keyframes ring-in {from {opacity:0;scale:.75;rotate:-170deg}}
+.report-allocation>div+div {flex:1;max-height:14.6rem;overflow:auto}
+.report-allocation>div+div>div {display:flex;gap:.6rem;align-items:center;margin:.42rem 0;font-size:1.03rem}
+.report-allocation i {display:block;width:.72rem;height:.72rem;border-radius:50%;flex:none}
+.report-allocation>div+div b,.report-meter b {margin-left:auto}
+.report-meter {display:flex;flex-wrap:wrap;font-size:1.14rem;gap:.4rem;margin:0 0 1rem}
+.report-meter div {width:100%;height:.78rem;border-radius:1rem;background:#e9f0fa;overflow:hidden}
+.report-meter i {display:block;height:100%;border-radius:inherit;transform-origin:left;animation:fill-meter .7s both}
+@keyframes fill-meter {from {transform:scaleX(0)}}
+.report-graph {width:100%;height:18.3rem;font-size:14px;text-anchor:middle;fill:#295282}
+.report-graph polyline {stroke-dasharray:1;animation:trace-path 1s ease-out}
+@keyframes trace-path {from {stroke-dashoffset:1}}
+.week-picks {margin:.9rem 0;justify-content:space-between}
+#chapter.semester-report .week-picks button {flex:1;padding:.42rem .15rem;white-space:nowrap}
+#chapter.semester-report .week-picks button:last-child {flex:2}
+.relation-map {position:relative;height:31.5rem;background:radial-gradient(#cbdcf5 .08rem,transparent .08rem) 0 0/1.35rem 1.35rem,white!important}
+.relation-map svg {position:absolute;inset:0;width:100%;height:100%}
+#chapter.semester-report .relation-map button,.relation-me {
+  display:grid;justify-items:center;gap:.12rem;position:absolute;transform:translate(-50%,-50%);
+  padding:.25rem .45rem;font-size:.95rem;border-radius:.85rem;background:#fff;
+}
+.relation-me {left:50%;top:50%;font-weight:bold}
+.relation-map :is(.portrait,.maid-face) {width:3.45rem;height:3.45rem;border:.14rem solid #79ace6}
+.relation-me .portrait {width:4.2rem;height:4.2rem}
+.relation-list {height:31.5rem;overflow:auto;scrollbar-width:thin}
+.relation-quote {background:#edf6ff;border-left:.25rem solid #6298e5;border-radius:.4rem;padding:.7rem 1rem;line-height:1.55;margin-bottom:.85rem;overflow-wrap:anywhere}
+.relation-quote small {display:block;margin-bottom:.24rem}
+.relation-list h4 {font-size:1.3rem;margin:1.1rem 0}
+#chapter.semester-report .relation-list button {display:flex;width:100%;margin:.35rem 0;justify-content:space-between}
+.report-body .growth-chart {margin:0 0 .9rem}
+#chapter.semester-report .growth-chart button {margin:0 .18rem;padding:.25rem .65rem}
+.report-body .graph {height:7.15rem}
+.report-body .graph svg {height:100%}
+.report-body .skill-report .report-metrics>div {padding:.65rem 1rem;font-size:.95rem}
+.report-body .skill-report .report-metrics b {font-size:1.65rem}
+#chapter .exam-recap table {width:100%;margin:1rem 0 2rem;border-collapse:collapse}
+.exam-recap td,.exam-recap th {text-align:left;padding:.62rem 1rem}
+.exam-recap td:nth-child(2) {max-width:22rem}
+.exam-recap td:last-child {font-weight:bold;color:#246ada}
+.exam-recap thead {background:#245082;color:white}
+.exam-recap>div {font-size:1.3rem}
+#chapter .exam-recap p {margin:1rem 0}
+#chapter.semester-report .receipts {max-height:none;overflow:visible}
+#chapter.semester-report .receipts p {margin:.65rem 0}
+#chapter.semester-report .contributions button {margin:.28rem 0;grid-template-columns:7rem 1fr auto}
+#chapter.semester-report .contributions button:hover {color:#23436c;background:#c9dcfb}
+@media(prefers-reduced-motion:reduce){#chapter.semester-report *{animation:none!important}}

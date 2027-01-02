@@ -1,0 +1,53 @@
+/* 与 laptop.css 的屏幕对齐。原生模态框保留焦点隔离，暗幕限定在屏幕内。 */
+#chapter {
+  position:fixed; inset:0 var(--side,0px) 8.5rem 0; margin:auto;
+  max-width:78.4rem; max-height:44.1rem; box-shadow:none;
+}
+#chapter::backdrop {background:transparent}
+body:has(#chapter[open]) #desktop::after {
+  content:""; position:absolute; inset:0; z-index:6; background:#10254cb8;
+}
+body:has(#chapter.entering) #desktop::after {display:none}
+#chapter.prologue {
+  width:78.4rem; height:44.1rem; border:none; padding:0; overflow:hidden;
+  background:#f3fbff; border-radius:.43rem; backdrop-filter:none;
+}
+#chapter.entering {background:transparent}
+#chapter.entering .opening-art {visibility:hidden}
+.power-on {position:absolute;inset:0;background:black}
+.entering .power-on {background:transparent}
+.entering .power-on::before,.entering .power-on::after {
+  content:"";position:absolute;left:0;right:0;height:calc(50% + 1px);background:black;
+  top:0;transform-origin:top;animation:tv-open .55s .38s cubic-bezier(.65,0,.25,1) both;
+}
+.entering .power-on::after {top:auto;bottom:0;transform-origin:bottom}
+@keyframes tv-open {to {transform:scaleY(0)}}
+#chapter.entering::after {
+  content:"";position:absolute;top:50%;left:0;right:0;height:.14rem;
+  background:white;box-shadow:0 0 .6rem .08rem #9eeaff;
+  animation:tv-line .33s .16s ease-out both;
+}
+@keyframes tv-line {
+  from {transform:scaleX(0);opacity:0}
+  65% {transform:scaleX(1);opacity:1}
+  to {opacity:0}
+}
+.opening-art {
+  width:100%; height:100%; font: bold 28px var(--font); fill:#183559;
+}
+.shot {opacity:0;transition:opacity .7s ease-out}
+.sky-shot, #chapter:not([data-page="arrival"]) .news-shot, [data-page="install"] .desk-shot {opacity:1}
+.sky-shot {animation:sky-in .8s ease-out}
+@keyframes sky-in {from {opacity:0}}
+#chapter.prologue button {position:absolute;margin:0;font-weight:bold}
+#chapter.prologue [data-skip] {bottom:1.6rem;right:1.6rem;color:#305880;background:#deeffa}
+#chapter.prologue [data-turn] {
+  display:none; left:65.55%; top:62%; width:16.4%; height:6.6%;
+  border:.14rem solid white; padding:0; border-radius:2rem;
+  background:linear-gradient(#ffab40,#fa5934); color:white; font-size:1.5rem;
+  text-shadow:0 .1rem #ba4338;box-shadow:0 .22rem #974245,0 .4rem 1rem #103d8555;
+  animation:sky-in .7s .25s both;outline-color:white;
+}
+#chapter.prologue[data-page="install"] [data-turn] {display:block}
+#chapter.prologue[data-page="install"] [data-skip],#chapter.prologue.entering [data-turn] {display:none}
+#chapter.prologue.still :is(.shot,[data-turn]) {animation:none;transition:none}

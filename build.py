@@ -293,6 +293,17 @@ def compile_data(tables):
     except (ValueError,KeyError) as error:
         if str(error).startswith(loc): raise
         raise ValueError(f"{loc} · {error}") from error
+    # 原表保留旧稿，发布时由期末独立演出接管。
+    for retired in (3007,3022):
+        events.pop(retired)
+    for node in (300701,302201,302202,302203):
+        nodes.pop(node,None)
+    for option in (4041,4042):
+        choices.pop(option)
+    for oid in range(4055,4061):
+        choices[oid]['cost']={}
+        choices[oid]['gain']=[{'学业':15},{'心情':15},{'学业':8,'技术':8}][(oid-4055)%3]
+    nodes[300501][1]['text']='第 8 周期中笔试，第 15 周期末笔试和项目答辩。三场独立评级。'
     return dict(rewards=rewards,topics=list(topics.values()),helps=by_help,extras=extras, people=people, chats=chats, events=list(events.values()), nodes=nodes, choices=list(choices.values()))
 
 
@@ -329,7 +340,13 @@ def check_service():
         conn.close()
 
 
+def export_music():
+    names = sorted(p.name for p in (ROOT / "媒体").glob("*") if p.suffix.lower() in {".mp3", ".ogg", ".wav", ".m4a", ".flac"} and p.is_file())
+    (ROOT / "playlist.js").write_text("const bgmFiles = " + json.dumps(names, ensure_ascii=False, indent=2) + ";\n", encoding="utf-8")
+
+
 if __name__ == "__main__":
+    export_music()
     try:
         export()
     except Exception as error:

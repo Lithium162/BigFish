@@ -5,6 +5,28 @@ const files=['data.js','settings.js','engine.js'];
 vm.runInNewContext(files.map(f=>fs.readFileSync(f,'utf8')).join('\n')+'\n('+checks.toString()+')()', {assert,console,structuredClone,simulate:process.argv.includes('--simulate')});
 
 function checks() {
+  for(const [i,limits] of [[0,[300,450,650]],[1,[600,850,1150]],[2,[600,850,1150]]]){
+    for(const [n,threshold] of limits.entries()){
+      for(const diff of [-.01,0]){
+        const p=threshold-30+diff;
+        assert.equal(assess(i,{学业:p,技术:p,心情:60},0).grade,grades[n+Number(diff===0)]);
+      }
+    }
+    for(const [mood,bonus] of [[19,-20],[20,10],[39,10],[40,30],[59,30],[60,50],[79,50],[80,80]]){
+      assert.equal(assess(i,{学业:0,技术:0,心情:mood},1).bonus,bonus);
+    }
+    for(const mood of [0,60,100]){
+      const snapshot={学业:0,技术:0,心情:mood};
+      const p=.15+.004*mood;
+      assert.equal(assess(i,snapshot,2,()=>p-.001).grade,grades[1]);
+      assert.equal(assess(i,snapshot,2,()=>p).grade,grades[0]);
+    }
+  }
+  for(const [bits,id] of [3051,3053,3052,3054,3051,3053,3052,3055].entries()){
+    const state={progress:{学业:bits&4?1000:999.99,技术:bits&2?1000:999.99},stats:{亲密度:bits&1?1000:999}};
+    assert.equal(endingFor(qualify(state)),id);
+  }
+
   for (const n of [8,13,20]) {
     const s=fresh(defaults);
     s.events=Array.from({length:n},(_,i)=>({...eventById(s,3032),id:i}));
@@ -88,7 +110,7 @@ function checks() {
     advance(full,cfg);
     assert.equal(full.flows.length,frozen);
     assert(!full.firstGift);
-    for (const n of [16,17]){
+    for (const n of [16]){
       advance(full,cfg,n);
       assert.equal(full.flows.length,frozen);
     }
@@ -220,7 +242,7 @@ function checks() {
     const last=init();advance(last,cfg,15);last.stats.亲密度=1200;
     last.schedule.phase='complete';assert(!closeSchedule(last,cfg));assert(last.conversation.replay);
     while(last.conversation) nextLine(last,cfg);
-    assert(closeSchedule(last,cfg));assert.equal(last.week,16);assert.equal(last.seen.join(),'1200');
+    last.storyDone={15:true};assert(closeSchedule(last,cfg));assert.equal(last.week,16);assert.equal(last.seen.join(),'1200');
     assert.equal(last.stats.心情,60);assert.equal(semester(last).谈心次数,0);
     for(const joined of [true,false]) for(const known of [true,false]) {
       const q=init();
@@ -251,6 +273,31 @@ function checks() {
       assert(!done(q,3021));
     }
     console.log('PASS progress, 5 helps, invitation bonus, talks, final replay, consultation');
+  }
+  for(let bits=0;bits<8;bits++){
+    const s=fresh(defaults);
+    s.completed=[3002,3003,3004].map(id=>({week:1,id}));
+    startWeek(s);
+    for(let week=1;week<=15;week++){
+      if(bits&1 && week>=2 && week<=11){
+        beginTalk(s);
+        while(s.conversation) nextLine(s,defaults);
+      }
+      if(week>=2 && week<=14){
+        for(const id of [3012,3014,3013]) assert(act(s,defaults,s.pending.find(p=>p.id===id)));
+      }
+      const major=bits&4?3010:3008;
+      const alt=bits&6;
+      s.schedule.ids=alt===6?[3009,3010,3008,3010,3008]:
+        alt?[major,major,3009,major,major]:Array(5).fill(3009);
+      assert(confirmSchedule(s,defaults));
+      for(let j=0;j<5;j++){finishSlot(s,defaults);runSchedule(s,defaults);}
+      s.storyDone={8:true,15:true};
+      closeSchedule(s,defaults);
+    }
+    const mask=Object.values(s.final.ss).map(Number).join('');
+    console.log('路线',bits,mask,endingFor(s.final.ss));
+    assert.equal(mask,bits.toString(2).padStart(3,'0'));
   }
   function simulateTerm() {
     const routes={
@@ -312,6 +359,7 @@ function checks() {
           for(const k of keys) assert(Math.abs(r.baseActual[k]+r.help[k]-r.changes[k])<1e-7);
         }
         if([2,8,12,15].includes(n))checkpoints.push([n,...['学业','技术','亲密度','智慧值'].map(k=>fmt(s.stats[k])),Object.values(s.xp).join(',')].join('/'));
+        s.storyDone={8:true,15:true};
         if(!closeSchedule(s,defaults)) {assert(s.conversation.replay);while(s.conversation) nextLine(s,defaults);assert(closeSchedule(s,defaults));}
         assert.equal(s.stats.精力,6);
         for (const item of Object.values(book.helps)){
@@ -320,7 +368,7 @@ function checks() {
         }
       }
       assert.equal(s.weeks.length,15);
-      assert.equal(s.schedule.phase,'off');
+      assert.equal(s.schedule.phase,'planning');
       assert.equal(s.log.filter(l=>l.position).length,75);
       if(main) assert.equal(s.weeks[11].end[name],1200);
       if(name==='达标') assert(Object.values(s.final.ss).every(Boolean));
@@ -345,7 +393,7 @@ function checks() {
   const g=fresh(defaults);
   startWeek(g);
   assert.equal(g.offered.join(),'3001,3002,3003,3004,3005');
-  for (let week=1;week<=17;week++) {
+  for (let week=1;week<=16;week++) {
     if (week>1) advance(g,defaults);
     if (week===3) assert(g.offered.includes(3020));
     if (week>=2 && week<=14) {
@@ -368,7 +416,7 @@ function checks() {
     }
     assert.equal(g.rng,rng);
   }
-  assert(done(g,3007));
+  assert(!done(g,3007));
   function checkWeek() {
     const cfg=defaults;
     function settle(s,c=cfg) {

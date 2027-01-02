@@ -1,0 +1,113 @@
+@font-face {
+  font-family:Excalifont;
+  src:url("assets/fonts/Excalifont-Latin.woff2") format("woff2");
+  font-display:swap;
+}
+@font-face {
+  font-family:Xiaolai;
+  src:url("assets/fonts/XiaolaiSC-Story.woff2") format("woff2");
+  font-display:swap;
+}
+#chapter .thought {
+  color:#183756; background:#fffefa; border:.12em solid #254568;
+  border-radius:.8em; padding:.52em .9em; -webkit-text-stroke:.014em; cursor:pointer;
+  box-shadow:0 .14em #23446936;
+  font:normal 1.68rem/1.45 Excalifont,Xiaolai,var(--font);
+}
+#chapter .thought span {animation:write-in .16s calc(var(--start,0s) + var(--i)*var(--pace,.09s)) both}
+@keyframes write-in {from {opacity:0} to {opacity:1}}
+#chapter .thought.complete span,#chapter.still .thought span {animation:none}
+#chapter .opening-art .thought {
+  width:fit-content; margin:4px; font-size:31px; line-height:1.25;
+  padding:10px 21px; border-width:3px; border-radius:22px;
+}
+#chapter[data-page="arrival"] .news-shot .thought span,
+#chapter:not([data-page="install"]) .desk-shot .thought span {animation:none}
+#chapter:not([data-page="install"]) .desk-shot,
+#chapter[data-page="arrival"] .news-shot {pointer-events:none}
+
+#chapter.exam-scene {
+  width:78.4rem; height:44.1rem; padding:0; border:0; overflow:hidden;
+  border-radius:.43rem; color:#203b60; backdrop-filter:none;
+  background:#c5e9fa url("assets/exam-classroom.webp") center/cover;
+}
+#chapter.exam-scene[open] {display:grid;place-items:center}
+.exam-scene:has(.exam-choices,.exam-sheet)::before {
+  content:""; position:absolute; inset:0; background:#18346055; backdrop-filter:blur(.14rem)
+}
+.exam-scene section {position:relative;animation:paper-in .32s ease-out}
+@keyframes paper-in {from {transform:translateY(.7rem);opacity:0}}
+#chapter .exam-intro .thought {
+  position:absolute;top:12%;left:50%;transform:translateX(-50%);width:max-content;
+  font-size:2.25rem;line-height:1.5;padding:.68em 1.2em;
+}
+#chapter.exam-scene button {
+  margin:0;display:flex;align-items:center;justify-content:center;
+  border:.17rem solid #234369;box-shadow:0 .26rem #234369;
+  font-weight:bold;transition:background .16s;
+}
+#chapter.exam-scene [data-turn] {
+  position:absolute;right:2.2rem;bottom:1.9rem;gap:1rem;
+  background:#ffda76;color:#263958;font-size:1.55rem;padding:.72rem 1.6rem;
+  border-radius:2rem;
+}
+#chapter.exam-scene button:active {box-shadow:none;translate:0 .12rem}
+.exam-choices {
+  width:59rem;display:grid;grid-template-columns:21rem 1fr;
+  gap:2rem 3rem;align-items:stretch;
+}
+.exam-scene h2,.exam-scene h3 {margin:0;text-align:center}
+.exam-choices h2 {
+  grid-column:1/-1;justify-self:center;background:#234369;color:white;
+  padding:.54rem 2.6rem;border-radius:1rem;font-size:2.5rem;
+  border:.18rem solid white;box-shadow:0 .22rem #18345157;
+}
+.exam-stats,.exam-sheet {
+  background:#fffefa;border:.2rem solid #234369;
+  border-radius:1.45rem;box-shadow:0 .38rem #234369;
+}
+.exam-stats {overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.exam-stats h3 {font-size:1.85rem;padding:.8rem;background:#ceefff;border-bottom:.15rem solid #234369}
+.exam-stats div {display:flex;gap:.65rem;align-items:center;padding:.55rem 1.1rem;font-size:1.38rem}
+.exam-stats b {margin-left:auto;font-size:1.7rem}
+.exam-stats .subject {background:#fff0ba}
+.exam-stats small {text-align:center;padding:1rem .2rem;color:#436482;font-size:1.04rem}
+.exam-actions {display:grid;gap:1.35rem}
+#chapter.exam-scene [data-strategy] {
+  display:grid;grid-template-columns:1fr auto;gap:.18rem;align-content:center;
+  background:#fffefa;color:#203b60;text-align:left;border-radius:1.35rem;
+  min-height:6.75rem;padding:.65rem 1.9rem;
+}
+#chapter.exam-scene [data-strategy]:is(:hover,:focus-visible) {background:#fff0ba;filter:none}
+.exam-actions b {font-size:1.85rem}
+.exam-actions small {font-size:1.25rem;color:#36597b}
+.exam-actions svg {grid-column:2;grid-row:1/3;font-size:1.75rem;color:#3373b1}
+.exam-saved {grid-column:1/-1;justify-self:center;padding:.5rem 1.5rem;border-radius:1rem;background:#193552eb;color:white;font-size:1.15rem}
+.exam-sheet {
+  width:44rem; padding:2.2rem 2.6rem 3.25rem; margin-bottom:3rem;
+  background:repeating-linear-gradient(transparent 0 1.94rem,#729bc51a 1.94rem 2rem),#fffefa;
+}
+.exam-sheet h2 {font-size:2.2rem;letter-spacing:.08em;border-bottom:.2rem double #86a6c6;padding-bottom:.75rem}
+.exam-marks {display:flex;justify-content:center;margin:1.25rem 0}
+.exam-marks div {flex:1;display:grid;justify-items:center;align-content:start;gap:.15rem;font-size:1.24rem}
+.exam-marks div+div {border-left:.15rem dashed #94aec6}
+.exam-marks b {font-size:1.42rem}
+.exam-marks strong {font-size:2.8rem;color:#196abe}
+.exam-marks small,.exam-note {color:#446586;font-size:1.04rem}
+.exam-note {text-align:center;margin-bottom:1.25rem}
+.exam-review {display:flex;gap:.7rem;align-items:center}
+.exam-review b {display:block;font-size:1.16rem;margin:0 0 .45rem .5rem}
+#chapter .exam-review .thought {font-size:1.55rem;background:#edf9ff;border-width:.13rem}
+.exam-review .maid {width:7.2rem;flex:none}
+.exam-stamp {
+  position:absolute;right:-1.75rem;bottom:-1.5rem;width:6.7rem;height:6.7rem;
+  border:.42rem double currentColor;outline:.16rem solid currentColor;outline-offset:.22rem;
+  border-radius:50%;color:#da4351;background:#fff9ebed;rotate:-14deg;
+  display:grid;place-content:center;text-align:center;font-size:1.58rem;font-weight:bold;
+  animation:stamp-in .28s .32s backwards;pointer-events:none;
+}
+.exam-stamp::before,.exam-stamp::after {content:"★";font-size:.93rem;line-height:1.2}
+@keyframes stamp-in {from {opacity:0;scale:1.6} 75% {scale:.92}}
+@media (prefers-reduced-motion:reduce) {
+  #chapter .thought span,#chapter.exam-scene * {animation:none}
+}

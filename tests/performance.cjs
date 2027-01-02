@@ -13,6 +13,10 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
     const snap=name=>p.screenshot({path:path.join(process.env.TEMP,'fish-'+name+'.png')});
     const state=()=>p.evaluate(()=>JSON.parse(localStorage.getItem(slot)).game);
     await p.goto(url);
+    await click('#chapter [data-skip]');
+    await click('#chapter [data-turn]');
+    await p.locator('#chapter').waitFor({state:'detached'});
+    assert(await p.locator('.window').isHidden());
     for(const id of [5001,5002,5003,5004,5005]) {
       await p.selectOption('#xpId',String(id));await click('#xpAdd');
     }
@@ -23,8 +27,22 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
       updateView();
     });
     await click('#collapse');
+    await p.hover('.buffs h3');
+    assert(await p.isVisible('#skill-intro'));
+    await p.locator('.buff').first().hover();
+    assert(await p.isVisible('#skill-5001'));
+    assert.deepEqual(await p.evaluate(()=>[
+      meterScale('技术',33),meterScale('技术',34),meterScale('学业',134),
+      meterScale('智慧值',1200),meterScale('亲密度',200),meterWidth('心情',50)
+    ]),[{level:0,full:34},{level:1,full:134},{level:2,full:300},
+      {level:6,full:1200},{level:1,full:400},'50%']);
+    assert.deepEqual(await p.locator('.meter-grade').allTextContents(),['D','A','D','SS']);
     await click('.advance');
     for (const id of [3010,3008,3009,3015,3016]) await click('[data-add="'+id+'"]');
+    assert.equal(await p.locator('.breakdown').count(),0);
+    assert.equal(await p.locator('.plan-forecast [data-gain="心情"]').count(),1);
+    assert.doesNotMatch(await p.innerText('.plan-forecast'),/\d\.\d/);
+    await snap('forecast');
     const base=await p.evaluate(()=>localStorage.getItem(slot));
     const routes=[];
     for (const route of ['normal','skip','reload']) {
@@ -38,7 +56,7 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
         const before=await state();
         assert(await p.isDisabled('[data-finish-week]'));
         assert.equal(await p.locator('.stat').count(),5);
-        await p.waitForFunction(()=>document.querySelector('.illustration img').naturalWidth===720);
+        await p.waitForFunction(()=>document.querySelector('.illustration img[src*=schedule-v2]')?.naturalWidth===1280);
         if (route==='normal' && i===1) await snap('research');
         assert.equal(before.schedule.active.extra.id,[5002,5001,5003,5004,5005][i]);
         if(route==='normal') {
@@ -47,7 +65,7 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
             assert(await p.locator('.surface > .pet').isHidden());
             assert.equal(await p.locator('.window .pet,.show-pet').count(),0);
             await p.waitForSelector('.slide-bubble');
-            await p.waitForTimeout(480);await snap('study');
+            await p.waitForTimeout(100);await snap('study');
             assert.equal(await p.locator('.fish-line').count(),0);
           }
         } else {
@@ -61,11 +79,12 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
           }
           await p.evaluate(()=>{const btn=document.querySelector('[data-skip-show]');btn.click();btn.click();});
         }
-        await p.waitForSelector('.paid');
+        await p.waitForFunction(()=>!!document.querySelector('.stat-particle'));
+        assert.equal(await p.locator('.payout').count(),0);
         if(i===0) {
-          const text=await p.innerText('.payout');
-          assert.match(text,/学业进度/);assert.match(text,/帮助/);assert.equal((await state()).stats.亲密度,100);
-          if(route==='normal') await snap('payout');
+          if(route==='normal') {await p.waitForTimeout(135);await snap('flight');}
+          await p.waitForFunction(()=>document.querySelector('[data-meter="学业"].stat-hit')!==null);
+          assert.equal((await state()).stats.亲密度,100);
           if(route==='reload') {
             await p.reload();
             assert.equal((await state()).schedule.results.length,1);
@@ -73,6 +92,7 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
         }
       }
       await p.waitForSelector('.week-report');
+      assert.equal(await p.evaluate(()=>document.querySelector('.contributions b').textContent===signed(game.schedule.results.reduce((n,r)=>n+r.changes.学业,0))),true);
       assert.equal(await p.locator('.week-report .receipt').count(),5);
       assert.equal((await state()).week,1);
       assert.equal(await p.locator('.week-report [data-locate]').count(),4);
