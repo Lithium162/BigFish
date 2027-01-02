@@ -56,6 +56,7 @@ function updateMeter(row,k,value) {
   row.querySelector('.meter-line').remove();
   row.insertAdjacentHTML('beforeend',meterContent(k,value));
 }
+const rewardFlight=800;
 function eventRewards(source,before) {
   const after={...game.stats};
   const changed=attributes.filter(k=>before[k]!==after[k]);
@@ -64,8 +65,8 @@ function eventRewards(source,before) {
     const row=$(`[data-meter="${k}"]`);
     updateMeter(row,k,before[k]);
   }
-  flyRewards(source,changed,460);
-  setTimeout(()=>rewardImpact(changed,before,after),460);
+  flyRewards(source,changed,rewardFlight);
+  setTimeout(()=>rewardImpact(changed,before,after),rewardFlight);
 }
 function rewardImpact(changed,before,after) {
   sound('reward');
@@ -90,6 +91,7 @@ function rewardImpact(changed,before,after) {
   }
 }
 function flyRewards(source,changed,duration) {
+  const particles=[];
   const x=source.left+source.width*.55,y=source.top+source.height*.55;
   for(const k of changed){
     const row=$(`[data-meter="${k}"]`);
@@ -103,12 +105,15 @@ function flyRewards(source,changed,duration) {
       document.body.append(p);
       const a=i*Math.PI/4, radius=Math.max(135,Math.min(300,source.height))*(.18+Math.random()*.24);
       const at=(dx,dy,size)=>`translate(${dx}px,${dy}px) translate(-50%,-50%) scale(${size})`;
-      p.animate([
+      const animation=p.animate([
         {transform:at(x,y,.25),opacity:0},
-        {transform:at(x+radius*Math.cos(a),y+radius*Math.sin(a),1.15),opacity:1,offset:.28},
-        {transform:at((x+dest.right)/2+radius*Math.cos(a)*.6,(y+dest.top)/2-radius,.95),opacity:1,offset:.62},
+        {transform:at(x+radius*Math.cos(a),y+radius*Math.sin(a),1.15),opacity:1,offset:.21},
+        {transform:at((x+dest.right)/2+radius*Math.cos(a)*.6,(y+dest.top)/2-radius,.95),opacity:1,offset:.66},
         {transform:at(dest.right,dest.top,.45),opacity:.7}
-      ],{delay:i*duration*.024,duration:duration*.83,easing:'ease-in',fill:'backwards'}).onfinish=()=>p.remove();
+      ],{delay:i*duration*.024,duration:duration*.83,easing:'cubic-bezier(.52,.08,.84,.34)',fill:'backwards'});
+      animation.onfinish=()=>p.remove();
+      particles.push(animation);
     }
   }
+  return particles;
 }

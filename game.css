@@ -133,10 +133,10 @@ html:has(#debug):not(.fold) .content { font-size:1.06rem }
 .week-grid .receipt span { text-align:left }
 .week-grid .receipt small { display:none }
 
-.usage { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6em; border-top:var(--border); padding-top:1em }
+.usage { display:grid; gap:.4em; border-top:var(--border); padding-top:1em }
 .usage b { grid-column:1/-1 }
-.usage div { padding:.65em .9em; border-radius:var(--radius); background:var(--faint); font-size:.92em }
-.usage strong { display:block; color:var(--accent); font-size:1.45em; overflow-wrap:anywhere }
+.usage div { display:flex; justify-content:space-between; align-items:center; padding:.55em .7em; border-radius:var(--radius); background:var(--faint); font-size:.92em }
+.usage strong { color:var(--accent); font-size:1.15em; font-variant-numeric:tabular-nums }
 
 /* 左侧队列和中间演出共享桌面右下角的属性面板。 */
 .performance {
@@ -449,6 +449,7 @@ footer .clock:hover,footer .start-button[aria-expanded=true] {background:#ffffff
   padding:0 .7rem .4rem
 }
 .maid-banner .maid {width:6.6rem;align-self:flex-start}
+.week-report .maid-banner .maid {width:5.4rem;height:4.9rem;align-self:flex-end;object-fit:cover;object-position:top;filter:drop-shadow(0 0 .08rem white)}
 .maid-banner b,.maid-banner small {display:block}
 .maid-banner b {font-size:1.13rem}
 .maid-banner small {margin-top:.22rem;color:#d7f7ff;font-size:.9rem}

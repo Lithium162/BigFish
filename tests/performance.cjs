@@ -92,6 +92,7 @@ const url='http://127.0.0.1:17361/index.html?debug=1';
         }
       }
       await p.waitForSelector('.week-report');
+      assert.equal(await p.getAttribute('.week-report .maid-banner .maid','src'),await p.getAttribute('.buffs h3 .maid','src'));
       assert.equal(await p.evaluate(()=>document.querySelector('.contributions b').textContent===signed(game.schedule.results.reduce((n,r)=>n+r.changes.学业,0))),true);
       assert.equal(await p.locator('.week-report .receipt').count(),5);
       assert.equal((await state()).week,1);

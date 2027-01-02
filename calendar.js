@@ -296,7 +296,7 @@ function performancePage() {
     ${activityBadge(id)}<b>${i<w.results.length?'✓':i+1}</b>${esc(eventById(game,id).schedule.name)}</li>`).join('');
   return `<div class="performance ${w.phase}">
     <div class="run-order"><strong>第 ${game.week} 周　${Math.min(w.index+1,slotCount)} / ${slotCount}</strong><ol>${order}</ol></div>
-    ${complete?`<section class="week-report">${maidBanner('本周日程明细',assisted?'这周帮上忙啦！技能生效 '+assisted+' 格':'这周辛苦啦，开饭吧！',assisted?'coin':'rice')}${game.week===16?'':contributionBars(w.results)}
+    ${complete?`<section class="week-report">${maidBanner('本周日程明细',assisted?'这周帮上忙啦！技能生效 '+assisted+' 格':'这周辛苦啦，开饭吧！')}${game.week===16?'':contributionBars(w.results)}
       ${skillHistory(game.week,w.results,game.weekStart,game.flows.filter(f=>f.week===game.week))}
       ${w.results.map(slotReceipt).join('')}</section>`:slotScene(w.active)}
     <div class="run-actions">
@@ -324,11 +324,19 @@ function playPerformance() {
     runSchedule(game,config,r);
     return updateView();
   }
-  const duration=config.instant?90:1050;
-  const flight=config.instant?0:440;
+  const duration=config.instant?90:1150;
+  const flight=config.instant?0:rewardFlight;
   $('.performance').classList.add('speaking');
   $('.slot-timer i').animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration,fill:'both'});
-  playTimer=setTimeout(()=>finishPerformance(r,false),duration-flight);
+  playTimer=setTimeout(()=> {
+    if(flight) launchSlotRewards(r,flight);
+    playTimer=setTimeout(()=>finishPerformance(r,false),flight);
+  },duration-flight);
+}
+function launchSlotRewards(r,flight) {
+  const scene=$('.illustration');
+  const changed=attributes.filter(k=>r.after[k]!==r.before[k]);
+  scene.particles=flyRewards(scene.getBoundingClientRect(),changed,flight);
 }
 function finishPerformance(r,skipped) {
   if (game.schedule.phase!=='playing' || game.schedule.active!==r) return;
@@ -336,9 +344,13 @@ function finishPerformance(r,skipped) {
   finishSlot(game,config,r);
   save();
   $('[data-skip-show]').disabled=true;
-  const flight=config.instant?0:skipped?300:440;
   const changed=attributes.filter(k=>r.after[k]!==r.before[k]);
-  if(flight && changed.length) flyRewards($('.illustration').getBoundingClientRect(),changed,flight);
+  const flight=skipped && !config.instant && changed.length?480:0;
+  if(flight) {
+    const particles=$('.illustration').particles;
+    if(particles) particles.forEach(a=>a.playbackRate=rewardFlight/flight);
+    else launchSlotRewards(r,flight);
+  }
   playTimer=setTimeout(()=>{
     runSchedule(game,config,r);
     updateView();

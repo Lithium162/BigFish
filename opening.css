@@ -35,6 +35,7 @@ body:has(#chapter.entering) #desktop::after {display:none}
 .opening-art {
   width:100%; height:100%; font: bold 28px var(--font); fill:#183559;
 }
+.opening-art .panel-outline {fill:none;stroke:#000;stroke-width:7;stroke-linejoin:round;pointer-events:none}
 .shot {opacity:0;transition:opacity .7s ease-out}
 .sky-shot, #chapter:not([data-page="arrival"]) .news-shot, [data-page="install"] .desk-shot {opacity:1}
 .sky-shot {animation:sky-in .8s ease-out}

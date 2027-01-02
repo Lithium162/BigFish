@@ -37,15 +37,24 @@ let config = {...defaults,...overrides};
 const music=createMusic(config.bgmVolume);
 let saved = JSON.parse(localStorage.getItem(slot));
 let game,opening;
+// 鱼缸模拟用量。DeepSeek Flash 高峰价每百万 Token 未缓存输入 2 元、输出 8 元，各占一半。
+// https://api-docs.deepseek.com/zh-cn/quick_start/pricing/
+function weeklyTankUsage() {
+  const base=Math.floor(10*1_000_000/((2+8)/2));
+  return Array.from({length:term.weeks},()=>base+10_000+Math.floor(Math.random()*90_000));
+}
 function startGame() {
   $('.notice').hidden=true;
   game=fresh(config);
+  game.tankUsage=weeklyTankUsage();
   opening=structuredClone(game);
   game.story='arrival';
   startWeek(game);
 }
 if (saved) {
   ({game,opening}=saved);
+  game.tankUsage??=weeklyTankUsage();
+  opening.tankUsage=game.tankUsage;
   // 旧版单独展示笔试反馈，新版交卷后直接选答辩策略。
   if(game.story==='feedback' && game.exams.length===2)game.story='defense';
 }
@@ -112,8 +121,9 @@ function refresh() {
   if (!tankInfo.hidden) {
     $('.companion h2').textContent=book.people[1001].name;
     $('.companion p').textContent='已陪伴你走过 '+(game.week-1)*7+' 天';
-    $('[data-usage="week"]').textContent=tokenUsage(game,game.week);
-    $('[data-usage="term"]').textContent=tokenUsage(game);
+    const usage=game.tankUsage.slice(0,game.week);
+    $('[data-usage="week"]').textContent=usage.at(-1).toLocaleString('zh-CN');
+    $('[data-usage="term"]').textContent=usage.reduce((sum,n)=>sum+n,0).toLocaleString('zh-CN');
   }
   $('.stats').innerHTML=skills.map(([glyph,k,label=k])=>
     `<div class="stat" data-meter="${k}">${icon(glyph)}<span>${label}</span>${meterContent(k,v[k])}</div>`).join('');

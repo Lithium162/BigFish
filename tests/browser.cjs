@@ -351,15 +351,19 @@ async function test(channel) {
       await change('[data-stat="精力"]',1);
       await click('[data-retry]');await click('[data-finish-week]:enabled');await show('.receipts');
       assert.equal((await read()).weeks[1].results[4].after.精力,0);
-      await app(2);assert.equal(await $('[data-usage="term"]').innerText(),'0');
+      await app(2);
+      const usage=(await read()).tankUsage;
+      assert(usage.every(n=>n>=2010000 && n<2100000));
+      const total=n=>usage.slice(0,n).reduce((sum,x)=>sum+x,0).toLocaleString('zh-CN');
+      assert.equal(await $('[data-usage="term"]').innerText(),total(3));
       for(const week of [3,3,4]) {
         if(week!==(await read()).week) await jump(week);
         await force(3040);await action(4024);
         await p.waitForFunction(()=>!game.pending.some(t=>t.id===3040));
       }
       await reload();await app(2);
-      assert.equal(await $('[data-usage="term"]').innerText(),'360');
-      assert.equal(await $('[data-usage="week"]').innerText(),'120');
+      assert.equal(await $('[data-usage="term"]').innerText(),total(4));
+      assert.equal(await $('[data-usage="week"]').innerText(),usage[3].toLocaleString('zh-CN'));
       await show('fish-tank svg');
       const scene=await $('fish-tank svg').elementHandle();
       assert(await $('.buffs').isHidden());
